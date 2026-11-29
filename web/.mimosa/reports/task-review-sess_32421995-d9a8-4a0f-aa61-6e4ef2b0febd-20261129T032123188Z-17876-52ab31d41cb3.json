@@ -1,0 +1,283 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261129T032123188Z-17876-52ab31d41cb3",
+  "run_status": "completed",
+  "errors": [],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "complete",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 142,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 15
+    },
+    "change_tracking": {
+      "touched_observed": 15,
+      "touched_retained": 15,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 15,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 15,
+      "selected_files": 15,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 15,
+      "scanned_files": 15,
+      "skipped_files": 0,
+      "failed_files": 0,
+      "project_checks_required": 0,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {},
+    "reasons": [],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-11-29T03:21:23.188Z",
+  "session_id": "sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd",
+  "target": ".",
+  "revision": null,
+  "rules_version": "unavailable",
+  "diff_hash": "8042c003f2318e6a621842b0b83d3c683752e56fb4676d393411a6239ca008c3",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 15,
+    "changed_files": [
+      {
+        "file": "src/app/api/chat/[userId]/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 110
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "7ab6b9848ee604d273587944d0d94f6385bb572ee94d19619099743aecb274ae"
+      },
+      {
+        "file": "src/app/api/chat/[userId]/share/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 50
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "f212c942eceb656bed4caa8a64723273fa6cac8ac7395c60043f05ffeee23c98"
+      },
+      {
+        "file": "src/app/api/chat/unread-total/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 10
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "e922f9767b831ecdfeebcc3886186e616bd859768aabcda9913deeb4f69eb896"
+      },
+      {
+        "file": "src/app/api/friends/[userId]/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 23
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "5dfd23e526e2f5d9820db05aa72a43d5647772864d66683bd52a6674fdc5489f"
+      },
+      {
+        "file": "src/app/api/friends/requests/[id]/respond/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 42
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "3d91f35bfdb95887530d5ad07f926fffa9020f1ff3454c06cb30f363cd526f34"
+      },
+      {
+        "file": "src/app/api/friends/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 102
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "9eac470edd3acce57f107c3f7c2a4fd0cc057ec4d4ce821d99b3b364bbeab0ca"
+      },
+      {
+        "file": "src/app/api/friends/search/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 41
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "9626454cc27f94a67ea536c8de9d0cd48b577a95824ab41fa1a875e2926be2bf"
+      },
+      {
+        "file": "src/app/chat/[userId]/chat-window.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 258
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "a75da182cf01e5cf3c17064fbde0e4ec2080a6fb724c27ebea66ddd193584f18"
+      },
+      {
+        "file": "src/app/chat/[userId]/page.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 47
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "0944c65ca4b61ae58d3f8ed61f9cdbd32f56fd52cbe5a728ace305544a91f1e5"
+      },
+      {
+        "file": "src/app/friends/page.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 267
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "f06f3f2ae160a29b1d67a11265ebd0cea5e093bb67cf33e157b52e4bb4304b39"
+      },
+      {
+        "file": "src/app/layout.tsx",
+        "ranges": [
+          {
+            "start": 7,
+            "end": 7
+          },
+          {
+            "start": 44,
+            "end": 49
+          }
+        ],
+        "before_hash": "95bcba9bd4068270c666dc6c63e5ddd4ec738c4d8ee42bd13d5e942dd1f868d1",
+        "after_hash": "b005afc97a50e73ce8d8aa704f7264f2593cdaf1cf4ed5f080ce26f848d0f25a"
+      },
+      {
+        "file": "src/app/notifications/page.tsx",
+        "ranges": [
+          {
+            "start": 19,
+            "end": 21
+          }
+        ],
+        "before_hash": "5b0a6ca83d4a38e12c987d11feaf38bd5e5f2073f6f46bdc81688eeb95d49614",
+        "after_hash": "bbdc711505dd096480d5e450072a5d8fedcc8915d46350ffdc685e68a284859c"
+      },
+      {
+        "file": "src/components/friends-nav-badge.tsx",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 35
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "e8397d0be2dd4f5c4c790c36861079641ebc817dca00cc53506c12f661051edd"
+      },
+      {
+        "file": "src/lib/notify.ts",
+        "ranges": [
+          {
+            "start": 12,
+            "end": 15
+          }
+        ],
+        "before_hash": "cf12d0ea6fa890e51d3e52493305e13d7ae18e7ef0e74ba07d0cde3d7aa6bd16",
+        "after_hash": "8facec6ef3cc38461bae4b4d220d130bf6d910731bf82e166664f262257574af"
+      },
+      {
+        "file": "src/lib/social.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 40
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "d5990f472a2c2ed3072bc56908bab2d0bb8ff9c8c1e19ae9c6ed05ad4e96f710"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-11-29T03:21:21.730Z",
+    "completed_at": "2026-11-29T03:21:23.188Z",
+    "duration_ms": 1458,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "complete",
+    "latencyMs": 1458,
+    "peakMemoryBytes": 150077440,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 15,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd-20261129T032123188Z-17876-52ab31d41cb3.json",
+    "latest_report": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd.json",
+    "history_summary": ".mimosa/history/run-20261129T032123188Z-17876-52ab31d41cb3.json"
+  }
+}

@@ -1,0 +1,476 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261128T154945705Z-45316-042405e67a77",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "candidate-select",
+      "target": "next.config.ts",
+      "reason": "candidate_limit_exceeded: 3 changed reviewable file(s) were not scanned because the limit is 20"
+    },
+    {
+      "stage": "baseline",
+      "target": ".",
+      "reason": "baseline_partial: baseline capture had enumeration or snapshot errors"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": false,
+      "captured_files": 23,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 23
+    },
+    "change_tracking": {
+      "touched_observed": 23,
+      "touched_retained": 23,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 23,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 23,
+      "selected_files": 20,
+      "limit": 20,
+      "truncated": true
+    },
+    "scanning": {
+      "required_files": 19,
+      "scanned_files": 19,
+      "skipped_files": 0,
+      "failed_files": 0,
+      "project_checks_required": 1,
+      "project_checks_completed": 1
+    },
+    "notification": {
+      "eligible_findings": 2,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": true
+    },
+    "reason_counts": {
+      "candidate_limit_exceeded": 1,
+      "baseline_partial": 1,
+      "project_check_failed": 2
+    },
+    "reasons": [
+      {
+        "code": "candidate_limit_exceeded",
+        "stage": "candidate-select",
+        "target": "next.config.ts",
+        "detail": "3 changed reviewable file(s) were not scanned because the limit is 20",
+        "affects_completion": true
+      },
+      {
+        "code": "baseline_partial",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline capture had enumeration or snapshot errors",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "candidate-select",
+        "target": "next.config.ts",
+        "detail": "candidate_limit_exceeded: 3 changed reviewable file(s) were not scanned because the limit is 20",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline_partial: baseline capture had enumeration or snapshot errors",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-11-28T15:49:45.705Z",
+  "session_id": "sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd",
+  "target": ".",
+  "revision": null,
+  "rules_version": "unavailable",
+  "diff_hash": "685646acb14ff5af63e0f11d86a587f490f49036eab4be1c1b924ed44c81837a",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 20,
+    "changed_files": [
+      {
+        "file": "package.json",
+        "ranges": [
+          {
+            "start": 9,
+            "end": 13
+          }
+        ],
+        "before_hash": "10235cd98152ebadf436b25ed04e6f77b57469ffd18f9470e32f8b38b8f3a623",
+        "after_hash": "9eb415dcd1675ec6aa1c36a50f02a22d772cbbb2f44a77b0d2f4065988637341"
+      },
+      {
+        "file": "src/app/tournaments/[id]/page.tsx",
+        "ranges": [
+          {
+            "start": 4,
+            "end": 4
+          },
+          {
+            "start": 58,
+            "end": 58
+          }
+        ],
+        "before_hash": "41817c9e9ac54a48704fd0e04b7465bf480d26d62b04e0c4784667ac473dcab0",
+        "after_hash": "90d03a7015646e6ac45ccae68ad72c059b038b4e83fbbdf3eab5c3ad1372d021"
+      },
+      {
+        "file": "src/lib/access.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 30
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "626f58bda80717646a77220d45ef82340c9f6a323a4a02a2a428c2382d33b3e0"
+      },
+      {
+        "file": "src/lib/api.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 9
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "992aa52314ed03845ddf25e38e280447b1b886b1e61312193e8e51365f86f928"
+      },
+      {
+        "file": "src/lib/auth.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 50
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "b320208683c4ae03acb6f73be01828576165c552ad54ef28f03fc5309a6a6837"
+      },
+      {
+        "file": "src/lib/db.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 7
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "562b06f2bd4b166a2d0ca394bec823737a636195821342f695955287e32d1498"
+      },
+      {
+        "file": "src/lib/scheduling/grouping.test.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 53
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "508af86c5b432ad671ca6951e7d336a5fbed44efbefeb4a6b91951c8985f3572"
+      },
+      {
+        "file": "src/lib/scheduling/grouping.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 36
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "31d117251ec151fb76cc042d4a84567c3a8cf25e7b5375e441a25a2fcb3b5b92"
+      },
+      {
+        "file": "src/lib/scheduling/knockout.test.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 55
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "30dfd76b4a66cc78c26a368bd4c9735aa03d65ffb4b93e8d68569149eb43af1b"
+      },
+      {
+        "file": "src/lib/scheduling/knockout.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 82
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "6bfd5db290bc1aeb1f5b26339094438b95abc6c58baa197f5535a5c68748fe97"
+      },
+      {
+        "file": "src/lib/scheduling/roundRobin.test.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 72
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "ba7ce96cf0cadbd34e4e6c615dc6b3e0b2733c27dd40f80d4faf05290b0789fb"
+      },
+      {
+        "file": "src/lib/scheduling/roundRobin.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 45
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "df8479556e123b905ebed537b1b1467cd054b595862e818ebdcc2a325008d6ec"
+      },
+      {
+        "file": "src/lib/scheduling/schedule.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 19
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "87595f906ddec3cc32da7104f001c022c1288e1c8551db2de92cf32c8af57224"
+      },
+      {
+        "file": "src/lib/scheduling/standings.test.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 41
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "86426a7589550c88e8cfa1b8e9bcf94fb58a30a7be6423e864564aa4a864ca3b"
+      },
+      {
+        "file": "src/lib/scheduling/standings.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 78
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "3e15d17c3a1802ed27179b190c74321bfd83df7b48b2a209d3eb140b6b18ee46"
+      },
+      {
+        "file": "src/lib/scoring/engine.test.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 143
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "a3f1a20127b2228694eaab5116d55c428d65f71acfc94fc09fa4671f78797d6b"
+      },
+      {
+        "file": "src/lib/scoring/engine.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 84
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "0fcb8dbf93b3d8dfa251f791549cc1122a2043a233e88ee64bfd860be90c7331"
+      },
+      {
+        "file": "src/lib/scoring/rules.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 65
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "a76185f0de296d85d369ed2ed7e4d5a3cf3d9c18a002ae4a2f746135e54b0cc2"
+      },
+      {
+        "file": "src/lib/tournament/generate.ts",
+        "ranges": [
+          {
+            "start": 168,
+            "end": 215
+          }
+        ],
+        "before_hash": "ca560e12158c6e17eb2bf33aa96c8d5dea100ad1e72482fe6d619033a9c9a801",
+        "after_hash": "036cff40fd022ecc9923b61a4a6b0abc3d8c502f3ac27a9060bafdb11813f1fb"
+      },
+      {
+        "file": "vitest.config.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 14
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "3eac956e8a3d3c34f68ef2cf8e2fa1fe4eaa2e008e72aec0d2e10c7fb7b7e866"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-11-28T15:49:43.804Z",
+    "completed_at": "2026-11-28T15:49:45.705Z",
+    "duration_ms": 1901,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 1901,
+    "peakMemoryBytes": 148156416,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 19,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 2,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [
+    {
+      "finding_id": "mimosa-46d8e5c1cd5aa5d3c73868c3",
+      "file": "package.json",
+      "line": 9,
+      "rule_id": "mimosa.supply.version-range",
+      "severity": "low",
+      "category": "manifest",
+      "status": "candidate",
+      "decision": "observe",
+      "at": "2026-11-28T15:49:45.705Z",
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "7b918dc203173d0f1bb5588849a0805d0aa62408962f22b6d574db0b48fe9899",
+        "runtime_oracle": false
+      }
+    },
+    {
+      "finding_id": "mimosa-dadf13645b3e510ab8e525a3",
+      "file": "package.json",
+      "line": 11,
+      "rule_id": "mimosa.supply.version-range",
+      "severity": "low",
+      "category": "manifest",
+      "status": "candidate",
+      "decision": "observe",
+      "at": "2026-11-28T15:49:45.705Z",
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "e47a8dda287d8bbcba9ffe39a10c26f8a52a316eb7cdd7eb78762c81052f5d95",
+        "runtime_oracle": false
+      }
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "mimosa-46d8e5c1cd5aa5d3c73868c3",
+      "file": "package.json",
+      "line": 9,
+      "end_line": 9,
+      "rule_id": "mimosa.supply.version-range",
+      "severity": "low",
+      "category": "manifest",
+      "kind": "semgrep",
+      "advisory": false,
+      "status": "candidate",
+      "evidence_boundary": "candidate",
+      "evidence": [
+        {
+          "kind": "static_scan",
+          "boundary": "candidate",
+          "producer": "deterministic",
+          "source": "semgrep",
+          "file": "package.json",
+          "line": 9,
+          "evidence_hash": "7b918dc203173d0f1bb5588849a0805d0aa62408962f22b6d574db0b48fe9899",
+          "runtime_oracle": false
+        }
+      ],
+      "already_reported_to_agent": false,
+      "selected_for_rewake": false
+    },
+    {
+      "finding_id": "mimosa-dadf13645b3e510ab8e525a3",
+      "file": "package.json",
+      "line": 11,
+      "end_line": 11,
+      "rule_id": "mimosa.supply.version-range",
+      "severity": "low",
+      "category": "manifest",
+      "kind": "semgrep",
+      "advisory": false,
+      "status": "candidate",
+      "evidence_boundary": "candidate",
+      "evidence": [
+        {
+          "kind": "static_scan",
+          "boundary": "candidate",
+          "producer": "deterministic",
+          "source": "semgrep",
+          "file": "package.json",
+          "line": 11,
+          "evidence_hash": "e47a8dda287d8bbcba9ffe39a10c26f8a52a316eb7cdd7eb78762c81052f5d95",
+          "runtime_oracle": false
+        }
+      ],
+      "already_reported_to_agent": false,
+      "selected_for_rewake": false
+    }
+  ],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd-20261128T154945705Z-45316-042405e67a77.json",
+    "latest_report": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd.json",
+    "history_summary": ".mimosa/history/run-20261128T154945705Z-45316-042405e67a77.json"
+  }
+}

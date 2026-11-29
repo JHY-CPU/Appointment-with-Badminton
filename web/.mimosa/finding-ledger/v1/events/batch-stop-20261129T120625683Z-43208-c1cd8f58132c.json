@@ -1,0 +1,346 @@
+{
+  "schemaVersion": "mimosa-finding-ledger-batch/v1",
+  "batchId": "stop-20261129T120625683Z-43208-c1cd8f58132c",
+  "runId": "20261129T120625683Z-43208-c1cd8f58132c",
+  "runStatus": "inconclusive",
+  "coverage": {
+    "status": "partial",
+    "reasons": [
+      {
+        "code": "candidate_limit_exceeded",
+        "stage": "candidate-select",
+        "target": "src/app/notifications/notification-actions.tsx",
+        "detail": "2 changed reviewable file(s) were not scanned because the limit is 20",
+        "affectsCompletion": true
+      },
+      {
+        "code": "baseline_partial",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline capture had enumeration or snapshot errors",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "candidate-select",
+        "target": "src/app/notifications/notification-actions.tsx",
+        "detail": "candidate_limit_exceeded: 2 changed reviewable file(s) were not scanned because the limit is 20",
+        "affectsCompletion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline_partial: baseline capture had enumeration or snapshot errors",
+        "affectsCompletion": true
+      }
+    ]
+  },
+  "source": {
+    "component": "zcode-hook",
+    "operationId": "Stop"
+  },
+  "revision": null,
+  "diffHash": "6c9ec4ac2840e2b1227b6649538fe314227dc71b1daf6bc70019350032654df8",
+  "rulesVersion": "unavailable",
+  "sessionHash": "dbcf4ff67c8ee3606d90ada075739be3ea98220d73b7f87f9df3eadf1a2742bb",
+  "reportRef": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd-20261129T120625683Z-43208-c1cd8f58132c.json",
+  "events": [
+    {
+      "eventId": "hook-d19a249e2a8af143a9f832b8b7ae6372",
+      "findingId": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "type": "finding_blocked",
+      "at": "2026-11-29T11:37:50.141Z",
+      "identity": {
+        "projectRelativeFile": "src/app/api/media/[...path]/route.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 97,
+      "endLine": 97,
+      "reasonCode": "deny",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384"
+      },
+      "sequence": 0
+    },
+    {
+      "eventId": "hook-07919b6ca8f19e56a21efef3eddf041f",
+      "findingId": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "type": "finding_blocked",
+      "at": "2026-11-29T11:38:25.894Z",
+      "identity": {
+        "projectRelativeFile": "src/app/api/media/[...path]/route.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 97,
+      "endLine": 97,
+      "reasonCode": "deny",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384"
+      },
+      "sequence": 1
+    },
+    {
+      "eventId": "hook-53c08825bcf553f68559c606c2c707e2",
+      "findingId": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "type": "finding_blocked",
+      "at": "2026-11-29T11:39:39.863Z",
+      "identity": {
+        "projectRelativeFile": "src/app/api/media/[...path]/route.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 88,
+      "endLine": 88,
+      "reasonCode": "deny",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384"
+      },
+      "sequence": 2
+    },
+    {
+      "eventId": "hook-f82d03b2a20b89dbc04e55dc2a77f780",
+      "findingId": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "type": "finding_blocked",
+      "at": "2026-11-29T11:40:20.283Z",
+      "identity": {
+        "projectRelativeFile": "src/app/api/media/[...path]/route.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 88,
+      "endLine": 88,
+      "reasonCode": "deny",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384"
+      },
+      "sequence": 3
+    },
+    {
+      "eventId": "hook-ca52da582df7ac9c5ef9f8bf2f44617a",
+      "findingId": "mimosa-9131a9a2010df8121b495dfe",
+      "type": "finding_blocked",
+      "at": "2026-11-29T11:40:49.444Z",
+      "identity": {
+        "projectRelativeFile": "src/lib/media-serve.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 31,
+      "endLine": 31,
+      "reasonCode": "deny",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384"
+      },
+      "sequence": 4
+    },
+    {
+      "eventId": "hook-e9374726446c546f40b47250e40fe53e",
+      "findingId": "mimosa-9131a9a2010df8121b495dfe",
+      "type": "finding_blocked",
+      "at": "2026-11-29T11:41:20.217Z",
+      "identity": {
+        "projectRelativeFile": "src/lib/media-serve.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 31,
+      "endLine": 31,
+      "reasonCode": "deny",
+      "reportedToAgent": true,
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "evidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384"
+      },
+      "sequence": 5
+    },
+    {
+      "eventId": "hook-364cf89d6c3cd7627967c41a27cd2cea",
+      "findingId": "mimosa-9131a9a2010df8121b495dfe",
+      "type": "static_fix_verified",
+      "at": "2026-11-29T11:41:48.007Z",
+      "identity": {
+        "projectRelativeFile": "src/lib/media-serve.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 31,
+      "endLine": 31,
+      "reasonCode": "static_rescan_passed",
+      "reportedToAgent": false,
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "evidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384"
+      },
+      "sequence": 6
+    },
+    {
+      "eventId": "hook-825ee68a19f13777d22059bc4200887e",
+      "findingId": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "type": "static_fix_verified",
+      "at": "2026-11-29T11:42:14.755Z",
+      "identity": {
+        "projectRelativeFile": "src/app/api/media/[...path]/route.ts",
+        "ruleId": "security",
+        "codeEvidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "confidence": "stable"
+      },
+      "scope": "direct",
+      "line": 88,
+      "endLine": 88,
+      "reasonCode": "static_rescan_passed",
+      "reportedToAgent": false,
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "evidenceHash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384"
+      },
+      "sequence": 7
+    }
+  ],
+  "observedFindingIds": [],
+  "verifiedFiles": [
+    {
+      "file": "src/lib/auth.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/lib/ratelimit.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/auth/login/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/auth/register/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/friends/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/friends/[userId]/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/lib/chat-events.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/notifications/[id]/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/notifications/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/chat/[userId]/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/chat/[userId]/stream/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/chat/[userId]/share/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/chat/[userId]/image/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/lib/media-serve.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/api/media/[...path]/route.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/lib/report.ts",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/users/[id]/page.tsx",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/chat/[userId]/chat-window.tsx",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/report/page.tsx",
+      "direct": "complete",
+      "projectContext": "partial"
+    },
+    {
+      "file": "src/app/notifications/page.tsx",
+      "direct": "complete",
+      "projectContext": "partial"
+    }
+  ],
+  "recordedAt": "2026-11-29T12:06:25.997Z"
+}

@@ -1,0 +1,845 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261129T120625683Z-43208-c1cd8f58132c",
+  "run_status": "inconclusive",
+  "errors": [
+    {
+      "stage": "candidate-select",
+      "target": "src/app/notifications/notification-actions.tsx",
+      "reason": "candidate_limit_exceeded: 2 changed reviewable file(s) were not scanned because the limit is 20"
+    },
+    {
+      "stage": "baseline",
+      "target": ".",
+      "reason": "baseline_partial: baseline capture had enumeration or snapshot errors"
+    }
+  ],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "partial",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": false,
+      "captured_files": 149,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 1,
+      "compensated_target_count": 22
+    },
+    "change_tracking": {
+      "touched_observed": 22,
+      "touched_retained": 22,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 22,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 22,
+      "selected_files": 20,
+      "limit": 20,
+      "truncated": true
+    },
+    "scanning": {
+      "required_files": 20,
+      "scanned_files": 20,
+      "skipped_files": 0,
+      "failed_files": 0,
+      "project_checks_required": 0,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {
+      "candidate_limit_exceeded": 1,
+      "baseline_partial": 1,
+      "project_check_failed": 2
+    },
+    "reasons": [
+      {
+        "code": "candidate_limit_exceeded",
+        "stage": "candidate-select",
+        "target": "src/app/notifications/notification-actions.tsx",
+        "detail": "2 changed reviewable file(s) were not scanned because the limit is 20",
+        "affects_completion": true
+      },
+      {
+        "code": "baseline_partial",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline capture had enumeration or snapshot errors",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "candidate-select",
+        "target": "src/app/notifications/notification-actions.tsx",
+        "detail": "candidate_limit_exceeded: 2 changed reviewable file(s) were not scanned because the limit is 20",
+        "affects_completion": true
+      },
+      {
+        "code": "project_check_failed",
+        "stage": "baseline",
+        "target": ".",
+        "detail": "baseline_partial: baseline capture had enumeration or snapshot errors",
+        "affects_completion": true
+      }
+    ],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-11-29T12:06:25.683Z",
+  "session_id": "sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd",
+  "target": ".",
+  "revision": null,
+  "rules_version": "unavailable",
+  "diff_hash": "6c9ec4ac2840e2b1227b6649538fe314227dc71b1daf6bc70019350032654df8",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 20,
+    "changed_files": [
+      {
+        "file": "src/app/api/auth/login/route.ts",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          },
+          {
+            "start": 9,
+            "end": 10
+          },
+          {
+            "start": 13,
+            "end": 18
+          }
+        ],
+        "before_hash": "67f896d7e56e2bd646ad8dbc15fdb4c5a3bdb4e88949302b489278f9034cfecb",
+        "after_hash": "4202ec2c2af4f7fe15d4a5da9d6dc9077c188da911103c595864d4da908041d4"
+      },
+      {
+        "file": "src/app/api/auth/register/route.ts",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          },
+          {
+            "start": 9,
+            "end": 12
+          }
+        ],
+        "before_hash": "ed50a2a52ed3f85bb75e65584f458103eb1a81e6c8f0d45b69375bc0d898fc98",
+        "after_hash": "43fff3f29221f0e827f546cbd2eaa9f9c44059b804361a0e23629559ae5a830b"
+      },
+      {
+        "file": "src/app/api/chat/[userId]/image/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 88
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "17ec257249de9e6c95cefc337ef479af7bf01a0d7079f32a4273214d7a13b645"
+      },
+      {
+        "file": "src/app/api/chat/[userId]/route.ts",
+        "ranges": [
+          {
+            "start": 6,
+            "end": 7
+          },
+          {
+            "start": 13,
+            "end": 13
+          },
+          {
+            "start": 31,
+            "end": 33
+          },
+          {
+            "start": 40,
+            "end": 42
+          },
+          {
+            "start": 45,
+            "end": 45
+          },
+          {
+            "start": 47,
+            "end": 47
+          },
+          {
+            "start": 79,
+            "end": 79
+          },
+          {
+            "start": 101,
+            "end": 103
+          },
+          {
+            "start": 113,
+            "end": 122
+          },
+          {
+            "start": 132,
+            "end": 132
+          }
+        ],
+        "before_hash": "7ab6b9848ee604d273587944d0d94f6385bb572ee94d19619099743aecb274ae",
+        "after_hash": "da6e884ce03422728f7ffd9d91dc059bbbf9fa9ee320df0ca29fc0272099de49"
+      },
+      {
+        "file": "src/app/api/chat/[userId]/share/route.ts",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 6
+          },
+          {
+            "start": 11,
+            "end": 11
+          },
+          {
+            "start": 42,
+            "end": 50
+          }
+        ],
+        "before_hash": "f212c942eceb656bed4caa8a64723273fa6cac8ac7395c60043f05ffeee23c98",
+        "after_hash": "c5c145cc810bb57c7d068efa6fa99c2be28959bf0f28ff6d84d3769fe9fed981"
+      },
+      {
+        "file": "src/app/api/chat/[userId]/stream/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 101
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "a67880af3e75d43a6ad5a56219e0e6d5b423ad3197dc6f828ced6e07c24ebd00"
+      },
+      {
+        "file": "src/app/api/friends/[userId]/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 1
+          },
+          {
+            "start": 8,
+            "end": 9
+          },
+          {
+            "start": 23,
+            "end": 36
+          }
+        ],
+        "before_hash": "5dfd23e526e2f5d9820db05aa72a43d5647772864d66683bd52a6674fdc5489f",
+        "after_hash": "4b0aeeaf76dede443fbba1a6a6c16e62db1e88167c449752338feb5b3bb79c38"
+      },
+      {
+        "file": "src/app/api/friends/route.ts",
+        "ranges": [
+          {
+            "start": 6,
+            "end": 6
+          },
+          {
+            "start": 25,
+            "end": 31
+          },
+          {
+            "start": 44,
+            "end": 50
+          },
+          {
+            "start": 60,
+            "end": 60
+          },
+          {
+            "start": 64,
+            "end": 66
+          },
+          {
+            "start": 70,
+            "end": 70
+          },
+          {
+            "start": 107,
+            "end": 107
+          },
+          {
+            "start": 137,
+            "end": 137
+          }
+        ],
+        "before_hash": "2c0432d304aac3ad7eee995c00e994d179223575cc6da0e80af34e34f6134c58",
+        "after_hash": "6cf3a420bdb90f2773862013bf19d22532d23ae3d7539147df423c0613a58926"
+      },
+      {
+        "file": "src/app/api/media/[...path]/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 1
+          },
+          {
+            "start": 4,
+            "end": 6
+          },
+          {
+            "start": 19,
+            "end": 20
+          },
+          {
+            "start": 23,
+            "end": 27
+          },
+          {
+            "start": 35,
+            "end": 62
+          },
+          {
+            "start": 64,
+            "end": 72
+          }
+        ],
+        "before_hash": "af13b46aefa8b2bc7ab4c3add943c5d8307d77bf25c43c7974f610dd200000f8",
+        "after_hash": "2f21f2d03ab8ffa99d55f54763ee6176dc44e9c117e910a03bc62659a72a40df"
+      },
+      {
+        "file": "src/app/api/notifications/[id]/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 19
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "40a43c883315d0a0a12e8262c488ebcc6011cc3e7e0891920889c0d6e60884e5"
+      },
+      {
+        "file": "src/app/api/notifications/route.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 1
+          },
+          {
+            "start": 7,
+            "end": 10
+          },
+          {
+            "start": 16,
+            "end": 18
+          },
+          {
+            "start": 21,
+            "end": 27
+          },
+          {
+            "start": 31,
+            "end": 33
+          }
+        ],
+        "before_hash": "b2e2d4c6d2f166089a193c64c01f5eddda70a47fbc414fdc6cda854b54f35f71",
+        "after_hash": "10ddb95c74c8d7812c7c2609f35b61b8b2cdfeb389ece48431ffcef0fedacf08"
+      },
+      {
+        "file": "src/app/chat/[userId]/chat-window.tsx",
+        "ranges": [
+          {
+            "start": 23,
+            "end": 23
+          },
+          {
+            "start": 43,
+            "end": 43
+          },
+          {
+            "start": 64,
+            "end": 64
+          },
+          {
+            "start": 67,
+            "end": 67
+          },
+          {
+            "start": 72,
+            "end": 83
+          },
+          {
+            "start": 87,
+            "end": 89
+          },
+          {
+            "start": 91,
+            "end": 91
+          },
+          {
+            "start": 101,
+            "end": 118
+          },
+          {
+            "start": 120,
+            "end": 121
+          },
+          {
+            "start": 123,
+            "end": 123
+          },
+          {
+            "start": 129,
+            "end": 145
+          },
+          {
+            "start": 159,
+            "end": 181
+          },
+          {
+            "start": 205,
+            "end": 208
+          },
+          {
+            "start": 229,
+            "end": 235
+          },
+          {
+            "start": 266,
+            "end": 271
+          },
+          {
+            "start": 281,
+            "end": 281
+          },
+          {
+            "start": 294,
+            "end": 309
+          },
+          {
+            "start": 311,
+            "end": 321
+          },
+          {
+            "start": 342,
+            "end": 348
+          },
+          {
+            "start": 350,
+            "end": 350
+          }
+        ],
+        "before_hash": "a75da182cf01e5cf3c17064fbde0e4ec2080a6fb724c27ebea66ddd193584f18",
+        "after_hash": "4efc6080399f85c00a65613232ab6265110ccf6df1e5d4bc5a0f870d657545e7"
+      },
+      {
+        "file": "src/app/notifications/page.tsx",
+        "ranges": [
+          {
+            "start": 6,
+            "end": 6
+          },
+          {
+            "start": 10,
+            "end": 11
+          },
+          {
+            "start": 26,
+            "end": 30
+          },
+          {
+            "start": 43,
+            "end": 45
+          },
+          {
+            "start": 47,
+            "end": 50
+          },
+          {
+            "start": 54,
+            "end": 55
+          },
+          {
+            "start": 57,
+            "end": 57
+          },
+          {
+            "start": 92,
+            "end": 95
+          },
+          {
+            "start": 108,
+            "end": 126
+          }
+        ],
+        "before_hash": "bbdc711505dd096480d5e450072a5d8fedcc8915d46350ffdc685e68a284859c",
+        "after_hash": "4509a5b609b3b7ea7796863e10241dd46ac815d828b7a3c8a4af8a34462f95ba"
+      },
+      {
+        "file": "src/app/report/page.tsx",
+        "ranges": [
+          {
+            "start": 81,
+            "end": 118
+          }
+        ],
+        "before_hash": "bddafb29c594320a6f7e0392e9218fe007fb4e5fdacd1b338d2cd5b2c536cdb1",
+        "after_hash": "bacec4a2c5d193023f4e777e5bc9777493c296e804a0c18ade20be089c38cd99"
+      },
+      {
+        "file": "src/app/users/[id]/page.tsx",
+        "ranges": [
+          {
+            "start": 16,
+            "end": 18
+          },
+          {
+            "start": 70,
+            "end": 70
+          }
+        ],
+        "before_hash": "e2fe48d1b30aa14252e16f62e5a4e28ffd3e8b1545a4d1439540fb79715e9d1c",
+        "after_hash": "5f8d27addf90b8eb0cec6e7074d78072d15d9eb0f9bfa2876a3728371219468a"
+      },
+      {
+        "file": "src/lib/auth.ts",
+        "ranges": [
+          {
+            "start": 10,
+            "end": 15
+          }
+        ],
+        "before_hash": "b320208683c4ae03acb6f73be01828576165c552ad54ef28f03fc5309a6a6837",
+        "after_hash": "0a1080553abe4e2b3f8e637b99205f3f6df0f28cf3c55579c6ea288bba2b6f75"
+      },
+      {
+        "file": "src/lib/chat-events.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 42
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "70032859ce7ac12ca015eda1f3e79c2e7532b0503694d497d7ef1a5f012e99d3"
+      },
+      {
+        "file": "src/lib/media-serve.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 61
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "6fac37618d575846052eadf72f7a2481d4b26999a8df52f06d0d4cc960fe4d8b"
+      },
+      {
+        "file": "src/lib/ratelimit.ts",
+        "ranges": [
+          {
+            "start": 1,
+            "end": 27
+          }
+        ],
+        "before_hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "after_hash": "73afe903fea805d81f59b95962d6aaff48a9c03ab0cdcdd4ee64450b9e6ff3be"
+      },
+      {
+        "file": "src/lib/report.ts",
+        "ranges": [
+          {
+            "start": 9,
+            "end": 9
+          },
+          {
+            "start": 61,
+            "end": 77
+          },
+          {
+            "start": 113,
+            "end": 113
+          }
+        ],
+        "before_hash": "22b390631bc48650b4babf896f861289170129ba0b88f38359d650a76b9149e7",
+        "after_hash": "1f974ae3cffd4088d34e9acb4adbb453a9068c20be311d3c335bf5ea8fa59469"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-11-29T12:06:24.104Z",
+    "completed_at": "2026-11-29T12:06:25.683Z",
+    "duration_ms": 1579,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "partial/INCONCLUSIVE",
+    "latencyMs": 1579,
+    "peakMemoryBytes": 144920576,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 20,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [
+    {
+      "finding_id": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "file": "src/app/api/media/[...path]/route.ts",
+      "line": 97,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "blocked",
+      "decision": "deny",
+      "at": "2026-11-29T11:37:50.141Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "runtime_oracle": false
+      }
+    },
+    {
+      "finding_id": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "file": "src/app/api/media/[...path]/route.ts",
+      "line": 97,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "blocked",
+      "decision": "deny",
+      "at": "2026-11-29T11:38:25.894Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "runtime_oracle": false
+      }
+    },
+    {
+      "finding_id": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "file": "src/app/api/media/[...path]/route.ts",
+      "line": 88,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "blocked",
+      "decision": "deny",
+      "at": "2026-11-29T11:39:39.863Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "runtime_oracle": false
+      }
+    },
+    {
+      "finding_id": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "file": "src/app/api/media/[...path]/route.ts",
+      "line": 88,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "blocked",
+      "decision": "deny",
+      "at": "2026-11-29T11:40:20.283Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "runtime_oracle": false
+      }
+    },
+    {
+      "finding_id": "mimosa-9131a9a2010df8121b495dfe",
+      "file": "src/lib/media-serve.ts",
+      "line": 31,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "blocked",
+      "decision": "deny",
+      "at": "2026-11-29T11:40:49.444Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "runtime_oracle": false
+      }
+    },
+    {
+      "finding_id": "mimosa-9131a9a2010df8121b495dfe",
+      "file": "src/lib/media-serve.ts",
+      "line": 31,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "blocked",
+      "decision": "deny",
+      "at": "2026-11-29T11:41:20.217Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "runtime_oracle": false
+      }
+    },
+    {
+      "finding_id": "mimosa-9131a9a2010df8121b495dfe",
+      "file": "src/lib/media-serve.ts",
+      "line": 31,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "fixed_candidate",
+      "decision": "repair_observed",
+      "at": "2026-11-29T11:41:48.007Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "candidate_before_evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "post_change_evidence_hash_at_previous_location": "6991ebe672e820f75761c0fc93ce65a5d2d5a912e91212da4423ccb095e16528",
+        "runtime_oracle": false,
+        "verification": {
+          "method": "mimosa-posttool-static-rescan",
+          "finding_absent": true,
+          "runtime_oracle": false
+        }
+      }
+    },
+    {
+      "finding_id": "mimosa-9131a9a2010df8121b495dfe",
+      "file": "src/lib/media-serve.ts",
+      "line": 31,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "static_verified",
+      "decision": "static_rescan_passed",
+      "at": "2026-11-29T11:41:48.007Z",
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "candidate_before_evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "post_change_evidence_hash_at_previous_location": "6991ebe672e820f75761c0fc93ce65a5d2d5a912e91212da4423ccb095e16528",
+        "runtime_oracle": false,
+        "verification": {
+          "method": "mimosa-posttool-static-rescan",
+          "finding_absent": true,
+          "runtime_oracle": false
+        }
+      }
+    },
+    {
+      "finding_id": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "file": "src/app/api/media/[...path]/route.ts",
+      "line": 88,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "fixed_candidate",
+      "decision": "repair_observed",
+      "at": "2026-11-29T11:42:14.755Z",
+      "evidence": {
+        "kind": "source",
+        "boundary": "candidate",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "candidate_before_evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "post_change_evidence_hash_at_previous_location": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "runtime_oracle": false,
+        "verification": {
+          "method": "mimosa-posttool-static-rescan",
+          "finding_absent": true,
+          "runtime_oracle": false
+        }
+      }
+    },
+    {
+      "finding_id": "mimosa-f9ba641fe32a4e562f26a7ae",
+      "file": "src/app/api/media/[...path]/route.ts",
+      "line": 88,
+      "rule_id": "security",
+      "severity": "high",
+      "category": "命令注入",
+      "status": "static_verified",
+      "decision": "static_rescan_passed",
+      "at": "2026-11-29T11:42:14.755Z",
+      "evidence": {
+        "kind": "static_scan",
+        "boundary": "observed",
+        "producer": "deterministic",
+        "source": "semgrep",
+        "evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "candidate_before_evidence_hash": "86c7a8ef89db609bb23f0f38012fbcdbdf6810695cc0fa2a2f77ae2e66949384",
+        "post_change_evidence_hash_at_previous_location": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "runtime_oracle": false,
+        "verification": {
+          "method": "mimosa-posttool-static-rescan",
+          "finding_absent": true,
+          "runtime_oracle": false
+        }
+      }
+    }
+  ],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd-20261129T120625683Z-43208-c1cd8f58132c.json",
+    "latest_report": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd.json",
+    "history_summary": ".mimosa/history/run-20261129T120625683Z-43208-c1cd8f58132c.json"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "mimosa-finding-history/v1",
+  "runId": "20261129T011759955Z-48864-b8105a9ee140",
+  "runStatus": "inconclusive",
+  "errors": [
+    "candidate-select:src/app/layout.tsx: candidate_limit_exceeded: 40 changed reviewable file(s) were not scanned because the limit is 20",
+    "baseline:.: baseline_partial: baseline capture had enumeration or snapshot errors"
+  ],
+  "target": ".",
+  "revision": null,
+  "diffHash": "94d470f648079a8e074ca329a1e685250d2977a59111f2ced5317d4523a2a325",
+  "rulesVersion": "unavailable",
+  "recordedAt": "2026-11-29T01:17:59.955Z",
+  "timing": {
+    "startedAt": "2026-11-29T01:17:58.400Z",
+    "completedAt": "2026-11-29T01:17:59.955Z",
+    "durationMs": 1555
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "modelCalls": 0,
+    "measurement": "known-zero"
+  },
+  "findings": {
+    "total": 1,
+    "bySeverity": {
+      "high": 1
+    },
+    "byStatus": {
+      "blocked": 1
+    }
+  },
+  "coverage": {
+    "status": "partial",
+    "reasonCounts": {
+      "candidate_limit_exceeded": 1,
+      "baseline_partial": 1,
+      "project_check_failed": 2
+    }
+  },
+  "evidenceBoundary": "static_only",
+  "immutableReport": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd-20261129T011759955Z-48864-b8105a9ee140.json"
+}

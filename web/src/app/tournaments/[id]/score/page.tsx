@@ -1,0 +1,22 @@
+import { notFound } from 'next/navigation';
+import { getCurrentUser } from '@/lib/auth';
+import { loadTournamentBundle } from '@/lib/tournament/dto';
+import ScoreDesk from './score-desk';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ScorePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const bundle = await loadTournamentBundle(id);
+  if (!bundle) notFound();
+  const user = await getCurrentUser();
+  const allowed = !!user && (user.role === 'ADMIN' || bundle.tournament.organizerId === user.id);
+  if (!allowed) {
+    return (
+      <p className="py-24 text-center font-mono text-sm uppercase tracking-[0.3em] text-slate-500">
+        ⛔ 仅限赛事组织者访问
+      </p>
+    );
+  }
+  return <ScoreDesk initial={bundle} />;
+}

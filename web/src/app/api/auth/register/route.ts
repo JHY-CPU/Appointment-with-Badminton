@@ -1,0 +1,48 @@
+import type { NextRequest } from 'next/server';
+import { db } from '@/lib/db';
+import { ok, fail } from '@/lib/api';
+import { setSessionCookie } from '@/lib/auth';
+import { rateLimit, clientIp } from '@/lib/ratelimit';
+import { hashSync } from 'bcryptjs';
+
+export async function POST(req: NextRequest) {
+  // 报名季/社团批量注册场景放宽：20/10min per IP
+  if (!rateLimit(`register:${clientIp(req)}`, 20, 600000)) {
+    return fail('注册过于频繁，请稍后再试', 429);
+  }
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const email = String(body.email ?? '').trim().toLowerCase();
+  const password = String(body.password ?? '');
+  const name = String(body.name ?? '').trim();
+  const studentId = String(body.studentId ?? '').trim() || null;
+  const gender = ['MALE', 'FEMALE', 'UNKNOWN'].includes(String(body.gender))
+    ? String(body.gender)
+    : 'UNKNOWN';
+
+  if (!/^\S+@\S+\.\S+$/.test(email)) return fail('邮箱格式不正确');
+  if (password.length < 6 || password.length > 72) return fail('密码长度需为 6-72 位');
+  if (!name || name.length > 20) return fail('请填写姓名（20 字以内）');
+  if (studentId && studentId.length > 32) return fail('学号过长');
+
+  const exists = await db.user.findFirst({
+    where: studentId ? { OR: [{ email }, { studentId }] } : { email },
+  });
+  if (exists) {
+    return fail(exists.email === email ? '该邮箱已注册' : '该学号已注册');
+  }
+
+  const isFirstUser = (await db.user.count()) === 0;
+  const user = await db.user.create({
+    data: {
+      email,
+      passwordHash: hashSync(password, 10),
+      name,
+      studentId,
+      gender,
+      role: isFirstUser ? 'ADMIN' : 'USER',
+    },
+  });
+
+  await setSessionCookie(user.id);
+  return ok({ id: user.id, name: user.name, role: user.role, studentId: user.studentId }, 201);
+}

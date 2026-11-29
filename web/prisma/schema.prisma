@@ -1,0 +1,355 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 用户：学号/邮箱 + 密码自注册。首个注册用户自动成为 ADMIN。
+model User {
+  id           String   @id @default(cuid())
+  studentId    String?  @unique // 学号（可选）
+  email        String   @unique
+  passwordHash String
+  name         String
+  gender       String   @default("UNKNOWN") // MALE | FEMALE | UNKNOWN
+  role         String   @default("USER") // ADMIN | USER
+  createdAt    DateTime @default(now())
+
+  registrations Registration[]
+  teamsAsP1     Team[]         @relation("TeamPlayer1")
+  teamsAsP2     Team[]         @relation("TeamPlayer2")
+  tournaments   Tournament[]
+  analysisTasks AnalysisTask[]
+  bookings      Booking[]
+  posts         Post[]
+  replies       Reply[]
+  meetupsHosted Meetup[]           @relation("MeetupHost")
+  meetupJoins   MeetupParticipant[]
+  notifications Notification[]
+  waitlistEntries  WaitlistEntry[]
+  recurringBookings RecurringBooking[]
+  friendshipsRequested Friendship[] @relation("FriendshipRequester")
+  friendshipsReceived  Friendship[] @relation("FriendshipAddressee")
+  dmsSent      DirectMessage[] @relation("DMSender")
+  dmsReceived  DirectMessage[] @relation("DMReceiver")
+}
+
+// 赛事。rulesId 指向计分规则预设（BWF_15 / BWF_21），见 src/lib/scoring/rules.ts
+model Tournament {
+  id                   String    @id @default(cuid())
+  name                 String
+  description          String    @default("")
+  type                 String // SINGLES | DOUBLES | MIXED
+  format               String // ROUND_ROBIN | KNOCKOUT | GROUP_KNOCKOUT
+  rulesId              String    @default("BWF_15")
+  venue                String    @default("")
+  courtCount           Int       @default(1)
+  maxPlayers           Int       @default(64)
+  groupCount           Int       @default(4) // GROUP_KNOCKOUT 用
+  advancePerGroup      Int       @default(2) // 每组出线数
+  teamAName            String    @default("A 队") // TEAM 团体赛队名
+  teamBName            String    @default("B 队")
+  startDate            DateTime?
+  registrationDeadline DateTime?
+  status               String    @default("REGISTRATION") // REGISTRATION | GROUPING | SCHEDULED | IN_PROGRESS | FINISHED
+  organizerId          String
+  organizer            User      @relation(fields: [organizerId], references: [id])
+  createdAt            DateTime  @default(now())
+
+  registrations Registration[]
+  groups        Group[]
+  teams         Team[]
+  matches       Match[]
+  analysisTasks AnalysisTask[]
+}
+
+// 报名记录。双打时可填队友学号，配对成功后指向 Team；TEAM 团体赛用 side 分入代表队。
+model Registration {
+  id               String     @id @default(cuid())
+  tournamentId     String
+  tournament       Tournament @relation(fields: [tournamentId], references: [id])
+  userId           String
+  user             User       @relation(fields: [userId], references: [id])
+  partnerStudentId String? // 双打报名时填写的队友学号
+  teamId           String?
+  team             Team?      @relation(fields: [teamId], references: [id])
+  status           String     @default("PENDING") // PENDING | APPROVED | WITHDRAWN
+  seedScore        Int        @default(0) // 组织者设置的水平分，用于蛇形分组
+  side             Int? // TEAM 团体赛代表队：0 = A 队（主），1 = B 队（客）
+  createdAt        DateTime   @default(now())
+
+  @@unique([tournamentId, userId])
+}
+
+// 参赛队伍：单打=1 人，双打=2 人。赛程与排名均以队伍为单位。
+model Team {
+  id           String     @id @default(cuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+  name         String
+  player1Id    String?
+  player1      User?      @relation("TeamPlayer1", fields: [player1Id], references: [id])
+  player2Id    String?
+  player2      User?      @relation("TeamPlayer2", fields: [player2Id], references: [id])
+  seedScore    Int        @default(0)
+  groupId      String?
+  group        Group?     @relation(fields: [groupId], references: [id])
+  seed         Int        @default(0) // 全局排位（1 为最高种子）
+
+  registrations Registration[]
+  homeMatches   Match[]        @relation("MatchHome")
+  awayMatches   Match[]        @relation("MatchAway")
+  wonMatches    Match[]        @relation("MatchWinner")
+}
+
+model Group {
+  id           String     @id @default(cuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id])
+  name         String // A、B、C…
+
+  teams   Team[]
+  matches Match[]
+}
+
+// 一场比赛。scoreLog 为逐分 JSON 序列（如 ["home","away","home",…]），
+// 局分由计分引擎回放推导，天然支持悔分。
+model Match {
+  id            String     @id @default(cuid())
+  tournamentId  String
+  tournament    Tournament @relation(fields: [tournamentId], references: [id])
+  groupId       String?
+  group         Group?     @relation(fields: [groupId], references: [id])
+  round         Int // 全局轮次（第几波上场）
+  matchIndex    Int
+  stage         String     @default("GROUP") // GROUP | KNOCKOUT
+  homeTeamId    String?
+  homeTeam      Team?      @relation("MatchHome", fields: [homeTeamId], references: [id])
+  awayTeamId    String?
+  awayTeam      Team?      @relation("MatchAway", fields: [awayTeamId], references: [id])
+  scoreLog      String     @default("[]")
+  status        String     @default("PENDING") // PENDING | READY | IN_PROGRESS | FINISHED | WALKOVER
+  winnerTeamId  String?
+  winnerTeam    Team?      @relation("MatchWinner", fields: [winnerTeamId], references: [id])
+  nextMatchId   String? // 淘汰赛晋级指向（无外键，逻辑关联）
+  nextMatchSlot String? // HOME | AWAY
+  courtNo       Int?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([tournamentId, round])
+}
+
+// 二期视频分析任务（管线见 ai/）
+model AnalysisTask {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  tournamentId String?
+  tournament   Tournament? @relation(fields: [tournamentId], references: [id])
+  matchId      String?
+  filename     String      @default("") // 原始文件名（展示用）
+  filePath     String      @default("") // 上传文件绝对路径（AI 服务读取）
+  status       String      @default("QUEUED") // QUEUED | PROCESSING | DONE | FAILED
+  progress     Int         @default(0)
+  result       String      @default("") // JSON 分析结果
+  error        String      @default("")
+  createdAt    DateTime    @default(now())
+}
+
+// 羽毛球馆（天健 3 片 / 行健 8 片）。开放时段与预约上限由管理员按场馆设置。
+model Venue {
+  id                    String   @id @default(cuid())
+  name                  String   @unique
+  location              String   @default("")
+  courtCount            Int
+  openHour              Int      @default(7) // 开放开始
+  closeHour             Int      @default(22) // 开放结束
+  maxHoursPerBooking    Int      @default(3) // 单笔预约上限
+  maxHoursPerUserPerDay Int      @default(4) // 每人每天累计上限
+  createdAt             DateTime @default(now())
+
+  bookings Booking[]
+  meetups  Meetup[]
+  waitlistEntries   WaitlistEntry[]
+  recurringBookings RecurringBooking[]
+}
+
+// 结构化约球：发起 → 一键加入 → 满员锁定 → 联动场地预约
+model Meetup {
+  id         String   @id @default(cuid())
+  hostId     String
+  host       User     @relation("MeetupHost", fields: [hostId], references: [id])
+  venueId    String?
+  venue      Venue?   @relation(fields: [venueId], references: [id])
+  courtNo    Int?
+  date       String // YYYY-MM-DD
+  startHour  Int
+  endHour    Int
+  skillLevel String   @default("不限") // 不限 | 新手 | 进阶 | 高手
+  capacity   Int      @default(4) // 总人数（含发起人）
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+
+  participants MeetupParticipant[]
+}
+
+model MeetupParticipant {
+  id        String   @id @default(cuid())
+  meetupId  String
+  meetup    Meetup   @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([meetupId, userId])
+  @@index([userId])
+}
+
+// 站内通知：事件即时推送 + 读取时扫描（预约提醒/即将上场），dedupeKey 防重复
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  type      String // BOOKING_SUCCESS | BOOKING_REMINDER | REG_REVIEWED | MATCH_READY | POST_REPLIED | MEETUP_JOINED
+  title     String
+  body      String   @default("")
+  link      String   @default("")
+  dedupeKey String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, read])
+}
+
+// 场地预约：一格一小时，取消即删除记录；
+// @@unique 从数据库层杜绝同时段双订，配合事务内重叠校验双保险。
+model Booking {
+  id        String   @id @default(cuid())
+  venueId   String
+  venue     Venue    @relation(fields: [venueId], references: [id])
+  courtNo   Int
+  date      String // YYYY-MM-DD
+  startHour Int // 7..21（开放时段 07:00-22:00）
+  endHour   Int
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([venueId, courtNo, date, startHour])
+  @@index([date])
+  @@index([userId])
+}
+
+// 讨论区帖子
+model Post {
+  id             String   @id @default(cuid())
+  authorId       String
+  author         User     @relation(fields: [authorId], references: [id])
+  category       String   @default("闲聊") // 约球 | 装备 | 赛事 | 教学 | 闲聊
+  title          String
+  content        String
+  pinned         Boolean  @default(false)
+  replyCount     Int      @default(0)
+  lastActivityAt DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  replies Reply[]
+
+  @@index([lastActivityAt])
+  @@index([category])
+}
+
+// 讨论区回帖
+model Reply {
+  id        String   @id @default(cuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id])
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([postId])
+}
+
+// 场地候补：满员时段排队，有人取消时自动递补并通知
+model WaitlistEntry {
+  id          String   @id @default(cuid())
+  venueId     String
+  venue       Venue    @relation(fields: [venueId], references: [id])
+  courtNo     Int
+  date        String // YYYY-MM-DD
+  startHour   Int
+  endHour     Int
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  status      String   @default("WAITING") // WAITING | FULFILLED | CANCELLED
+  fulfilledBookingId String?
+  createdAt   DateTime @default(now())
+
+  @@index([venueId, date, status])
+  @@index([userId])
+}
+
+// 周期性预约申请：用户提交（如「每周三 19-21 共 10 周」），管理员批准后自动生成预约
+model RecurringBooking {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  venueId    String
+  venue      Venue    @relation(fields: [venueId], references: [id])
+  courtNo    Int
+  weekday    Int // 0-6（周日=0）
+  startHour  Int
+  endHour    Int
+  weeks      Int // 生成的周数
+  startDate  String // 首次 occurrence 日期（提交时计算）
+  note       String   @default("")
+  status     String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  result     String   @default("") // 审批后的生成结果 JSON（成功/跳过明细）
+  reviewedById String?
+  createdAt  DateTime @default(now())
+
+  @@index([status])
+  @@index([userId])
+}
+
+// 好友关系：单行双向语义，ACCEPTED 即互为好友。
+// pairKey = 双方 id 排序拼接的无序对唯一键，从数据库层杜绝双向并发申请产生双记录。
+model Friendship {
+  id           String   @id @default(cuid())
+  requesterId  String // 发起申请方
+  requester    User     @relation("FriendshipRequester", fields: [requesterId], references: [id])
+  addresseeId  String // 接收申请方
+  addressee    User     @relation("FriendshipAddressee", fields: [addresseeId], references: [id])
+  pairKey      String   @unique
+  status       String   @default("PENDING") // PENDING | ACCEPTED
+  requestMessage String @default("") // 好友申请附言
+  createdAt    DateTime @default(now())
+  respondedAt  DateTime?
+
+  @@index([addresseeId, status])
+}
+
+// 私聊消息：type = text（文本气泡）| meetup（约球邀请卡片）
+model DirectMessage {
+  id         String   @id @default(cuid())
+  senderId   String
+  sender     User     @relation("DMSender", fields: [senderId], references: [id])
+  receiverId String
+  receiver   User     @relation("DMReceiver", fields: [receiverId], references: [id])
+  type       String   @default("text") // text | meetup
+  meetupId   String?
+  content    String   @default("")
+  readAt     DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([senderId, receiverId])
+  @@index([receiverId, readAt])
+}

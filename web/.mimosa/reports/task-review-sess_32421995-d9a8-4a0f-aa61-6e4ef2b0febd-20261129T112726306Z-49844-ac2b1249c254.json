@@ -1,0 +1,239 @@
+{
+  "schema_version": "mimosa-task-review/v2",
+  "run_id": "20261129T112726306Z-49844-ac2b1249c254",
+  "run_status": "completed",
+  "errors": [],
+  "coverage": {
+    "schema_version": "mimosa-hook-coverage/v1",
+    "status": "complete",
+    "scope": "hook_observed_diff",
+    "baseline": {
+      "complete": true,
+      "captured_files": 142,
+      "candidate_limit": 5000,
+      "truncated": false,
+      "enumeration_error_count": 0,
+      "snapshot_error_count": 0,
+      "compensated_target_count": 7
+    },
+    "change_tracking": {
+      "touched_observed": 7,
+      "touched_retained": 7,
+      "truncated": false,
+      "bash_mutation": true,
+      "bash_discovered": 7,
+      "bash_discovery_limit": 80,
+      "bash_discovery_truncated": false
+    },
+    "candidates": {
+      "eligible_files": 7,
+      "selected_files": 7,
+      "limit": 20,
+      "truncated": false
+    },
+    "scanning": {
+      "required_files": 7,
+      "scanned_files": 7,
+      "skipped_files": 0,
+      "failed_files": 0,
+      "project_checks_required": 0,
+      "project_checks_completed": 0
+    },
+    "notification": {
+      "eligible_findings": 0,
+      "detailed_findings": 0,
+      "detail_limit": 3,
+      "truncated": false
+    },
+    "reason_counts": {},
+    "reasons": [],
+    "reasons_truncated": false
+  },
+  "generated_at": "2026-11-29T11:27:26.306Z",
+  "session_id": "sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd",
+  "target": ".",
+  "revision": null,
+  "rules_version": "unavailable",
+  "diff_hash": "ef11321874808a34267b32bd4ab85f6078ec18a1d86b1fa762db2635d803888e",
+  "diff": {
+    "algorithm": "sha256",
+    "changed_file_count": 7,
+    "changed_files": [
+      {
+        "file": "src/app/api/friends/route.ts",
+        "ranges": [
+          {
+            "start": 2,
+            "end": 2
+          },
+          {
+            "start": 64,
+            "end": 64
+          },
+          {
+            "start": 87,
+            "end": 115
+          }
+        ],
+        "before_hash": "9eac470edd3acce57f107c3f7c2a4fd0cc057ec4d4ce821d99b3b364bbeab0ca",
+        "after_hash": "2c0432d304aac3ad7eee995c00e994d179223575cc6da0e80af34e34f6134c58"
+      },
+      {
+        "file": "src/app/api/meetups/route.ts",
+        "ranges": [
+          {
+            "start": 66,
+            "end": 68
+          },
+          {
+            "start": 70,
+            "end": 71
+          },
+          {
+            "start": 76,
+            "end": 84
+          }
+        ],
+        "before_hash": "532c314796cc58a6c29ba726f3b4924cdd59c99fbfe046c75caa5d652d3742bb",
+        "after_hash": "5996fac2ae97443b29e3c6e10590cbe36c362685fe5430433e88518502acad47"
+      },
+      {
+        "file": "src/app/api/tournaments/[id]/lineup/route.ts",
+        "ranges": [
+          {
+            "start": 18,
+            "end": 18
+          },
+          {
+            "start": 21,
+            "end": 21
+          }
+        ],
+        "before_hash": "033ee0ab79c35260ee532268a5dc51170838c5f2fb21d0578e54f8b8fce6f096",
+        "after_hash": "9221861e2d8ec47b8c3b6f2420d603fee32c2255fbbd72a4a86f985c596c755c"
+      },
+      {
+        "file": "src/app/api/venues/[id]/route.ts",
+        "ranges": [
+          {
+            "start": 5,
+            "end": 5
+          },
+          {
+            "start": 40,
+            "end": 50
+          }
+        ],
+        "before_hash": "861555380c6a50a8e8e9168fc23ecf80698d53e5b6be6bd74d798d123cdbe15b",
+        "after_hash": "e8a978a31bc94a566d328124aa3ae31d0b99e555ddb4441f9ad5c3ab69dab05e"
+      },
+      {
+        "file": "src/app/tournaments/[id]/manage/team-section.tsx",
+        "ranges": [
+          {
+            "start": 74,
+            "end": 82
+          },
+          {
+            "start": 103,
+            "end": 103
+          },
+          {
+            "start": 237,
+            "end": 238
+          },
+          {
+            "start": 241,
+            "end": 253
+          }
+        ],
+        "before_hash": "1ed27047263e923a5d6b658671675e8f962df7018d967d713bdd6b70438c2854",
+        "after_hash": "71b11096487abd3bff5998e177f4d118bbc37a03bdba89ee2dbbdcef32e79188"
+      },
+      {
+        "file": "src/lib/booking.ts",
+        "ranges": [
+          {
+            "start": 203,
+            "end": 217
+          },
+          {
+            "start": 247,
+            "end": 262
+          }
+        ],
+        "before_hash": "7200416b87458ad0011cf85fcf0f3432b71e2975e3d9d712ff5dd8bb73ad1690",
+        "after_hash": "dbd2c77052440de726dbe8025141831f7f30aa92a90b9bdde33cf3079946edbb"
+      },
+      {
+        "file": "src/lib/tournament/team.ts",
+        "ranges": [
+          {
+            "start": 41,
+            "end": 43
+          },
+          {
+            "start": 50,
+            "end": 51
+          },
+          {
+            "start": 55,
+            "end": 68
+          }
+        ],
+        "before_hash": "6b29b4af3c6c2ec8b0a7fa670a47657e234e6214e0a2104586e5bf66cf995fc6",
+        "after_hash": "443ffdf5ece8a8f0b0435c980b67ab9f5836fdb473bf48089a47c31151a07cdb"
+      }
+    ]
+  },
+  "timing": {
+    "started_at": "2026-11-29T11:27:24.999Z",
+    "completed_at": "2026-11-29T11:27:26.306Z",
+    "duration_ms": 1307,
+    "measurement": "hook_wall_clock"
+  },
+  "tokens": {
+    "input": 0,
+    "output": 0,
+    "total": 0,
+    "model_calls": 0,
+    "measurement": "known-zero"
+  },
+  "telemetry": {
+    "schemaVersion": "mimosa-gate-telemetry/v1",
+    "profile": "gate",
+    "operation": "Stop",
+    "outcome": "complete",
+    "latencyMs": 1307,
+    "peakMemoryBytes": 147906560,
+    "memoryMeasurement": "max-observed-process-rss",
+    "scannedFiles": 7,
+    "cache": {
+      "hits": 0,
+      "misses": 0,
+      "measurement": "not-applicable"
+    },
+    "denyCount": 0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "total": 0,
+      "modelCalls": 0,
+      "measurement": "known-zero"
+    }
+  },
+  "finding_count": 0,
+  "rewake_finding_count": 0,
+  "evidence_boundary": {
+    "scan": "candidate",
+    "static_fix_verification": "observed_static_only",
+    "runtime_verification": "not_performed"
+  },
+  "finding_events": [],
+  "findings": [],
+  "artifacts": {
+    "immutable_report": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd-20261129T112726306Z-49844-ac2b1249c254.json",
+    "latest_report": ".mimosa/reports/task-review-sess_32421995-d9a8-4a0f-aa61-6e4ef2b0febd.json",
+    "history_summary": ".mimosa/history/run-20261129T112726306Z-49844-ac2b1249c254.json"
+  }
+}
