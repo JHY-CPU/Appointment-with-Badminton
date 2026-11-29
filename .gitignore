@@ -26,6 +26,10 @@ ai/outputs/
 # 视频与媒体（上传原件 + 分析产出）
 media/
 
+# IDE / 工具配置
+.idea/
+.mimosa/
+
 # misc
 .DS_Store
 *.log
