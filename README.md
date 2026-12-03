@@ -110,6 +110,7 @@ cd web
 npm install
 npx prisma migrate dev        # 初始化数据库
 npm run seed -- --demo        # 管理员 + 场馆 + 演示赛事 + 演示帖子
+# 生产初始化：先设置 ADMIN_EMAIL / ADMIN_PASSWORD 再执行 npm run seed（不创建演示数据）
 npm run dev                   # http://localhost:3000
 
 # 2. AI 分析服务（可选，启用视频分析功能）
@@ -119,7 +120,8 @@ py -3.11 -m pip install -r requirements.txt
 py -3.11 -m uvicorn main:app --port 8100
 ```
 
-- 管理员账号：`admin@demo.cn` / `admin123`
+- 管理员账号：demo 模式默认 `admin@demo.cn` / `admin123`（仅本地开发，口令公开、禁止用于生产）；生产请先设置 `ADMIN_EMAIL` / `ADMIN_PASSWORD`（≥8 位）再执行 `npm run seed`，未设置 `ADMIN_PASSWORD` 时会生成一次性随机口令并只打印一次。**首次登录后请到 `/account/password` 修改密码**
+- 注册不再自动产生管理员：普通注册一律为 USER，管理员只能由 seed 按 `ADMIN_EMAIL` 初始化
 - 演示流程：登录 → 组织者后台审核报名 → 生成赛程 → 开赛 → 记分台记分 → 比分墙看直播 → 场地预约 → 讨论区发帖 → 上传打球视频看分析
 
 ```bash
