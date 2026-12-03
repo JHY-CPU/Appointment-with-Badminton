@@ -4,10 +4,11 @@ import { db } from '@/lib/db';
 import { roundRobinRounds, interleaveGroupRounds, type Pairing } from '@/lib/scheduling/roundRobin';
 import { buildBracket, type Bracket } from '@/lib/scheduling/knockout';
 import { snakeGroups, qualifierSeedOrder } from '@/lib/scheduling/grouping';
-import { assignCourts } from '@/lib/scheduling/schedule';
+import { assignCourtsByIndices } from '@/lib/scheduling/schedule';
 import { computeStandings } from '@/lib/scheduling/standings';
 import { getRules } from '@/lib/scoring/rules';
 import { parseScoreLog, replayMatch } from '@/lib/scoring/engine';
+import { walkoverGames } from '@/lib/scoring/walkover';
 
 type Tx = Prisma.TransactionClient;
 
@@ -57,6 +58,13 @@ async function materializeKnockout(args: MaterializeArgs): Promise<number> {
   const teamOfSeed = (seed: number): Team | null => teamsBySeed[seed - 1] ?? null;
 
   const createdIds = new Map<string, string>(); // `${round}-${index}` → matchId
+  // bracket round → 该轮实际创建的比赛在 bracket 内的原始 index（首轮轮空场次不创建，序号会跳号）
+  const createdIndicesByRound = new Map<number, number[]>();
+  const recordCreated = (round: number, index: number) => {
+    const arr = createdIndicesByRound.get(round) ?? [];
+    arr.push(index);
+    createdIndicesByRound.set(round, arr);
+  };
   interface Feed {
     round: number;
     index: number;
@@ -92,6 +100,7 @@ async function materializeKnockout(args: MaterializeArgs): Promise<number> {
       },
     });
     createdIds.set(`${m.round}-${m.index}`, created.id);
+    recordCreated(m.round, m.index);
   }
 
   // 后续轮全部创建（PENDING，等待前序胜者喂入）
@@ -107,6 +116,7 @@ async function materializeKnockout(args: MaterializeArgs): Promise<number> {
         },
       });
       createdIds.set(`${m.round}-${m.index}`, created.id);
+      recordCreated(m.round, m.index);
     }
   }
 
@@ -141,11 +151,10 @@ async function materializeKnockout(args: MaterializeArgs): Promise<number> {
     }
   }
 
-  // 按轮分配场地
-  const waveSizes = bracket.rounds.map((_rounds, r) =>
-    [...createdIds.keys()].filter((k) => Number(k.split('-')[0]) === r).length,
-  );
-  for (const a of assignCourts(waveSizes, courtCount)) {
+  // 按轮分配场地：首轮轮空场次没有创建比赛，bracket index 会跳号（如 6 人赛为 [1,3]），
+  // 必须用「bracket round/index → created match id」显式映射逐场分配，不能按压缩序号查找。
+  const roundIndices = bracket.rounds.map((_, r) => createdIndicesByRound.get(r) ?? []);
+  for (const a of assignCourtsByIndices(roundIndices, courtCount)) {
     const id = createdIds.get(`${a.round - 1}-${a.matchIndex}`);
     if (id) await tx.match.update({ where: { id }, data: { courtNo: a.courtNo } });
   }
@@ -348,7 +357,12 @@ export async function generateKnockoutStage(tournamentId: string): Promise<Gener
         .map((m) => ({
           homeTeamId: m.homeTeamId as string,
           awayTeamId: m.awayTeamId as string,
-          games: replayMatch(parseScoreLog(m.scoreLog), rules).games,
+          winnerTeamId: m.winnerTeamId,
+          status: m.status,
+          games:
+            m.status === 'WALKOVER' && m.winnerTeamId
+              ? walkoverGames(rules, m.winnerTeamId === m.homeTeamId)
+              : replayMatch(parseScoreLog(m.scoreLog), rules).games,
         })),
     });
     standingsByGroup.set(g.id, new Map(rows.map((row) => [row.teamId, row.rank])));

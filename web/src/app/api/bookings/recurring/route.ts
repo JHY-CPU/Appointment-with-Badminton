@@ -2,25 +2,14 @@
 import { ok, fail } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { bookableDates, toDateStr } from '@/lib/booking';
+import {
+  RECURRING_MAX_DAYS,
+  recurringDateWindow,
+  recurringDatesForWeekday,
+} from '@/lib/booking';
 import { notify } from '@/lib/notify';
 
 const pad = (n: number) => String(n).padStart(2, '0');
-
-/** 从今天起，下一个指定 weekday 的日期起，连续 weeks 周的日期列表 */
-export function upcomingDatesForWeekday(weekday: number, weeks: number): string[] {
-  const out: string[] = [];
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  let diff = (weekday - d.getDay() + 7) % 7;
-  if (diff === 0) diff = 7; // 今天同 weekday 也从下周开始
-  d.setDate(d.getDate() + diff);
-  for (let i = 0; i < weeks; i++) {
-    out.push(toDateStr(d));
-    d.setDate(d.getDate() + 7);
-  }
-  return out;
-}
 
 /** 提交周期预约申请 */
 export async function POST(req: Request) {
@@ -52,9 +41,13 @@ export async function POST(req: Request) {
   }
   if (!Number.isInteger(weeks) || weeks < 2 || weeks > 20) return fail('周期次数需为 2-20 周');
 
-  const dates = upcomingDatesForWeekday(weekday, weeks);
-  const invalid = dates.find((d) => !bookableDates().includes(d));
-  if (invalid) return fail(`生成的日期超出可预约范围（${invalid}），请减少周数`);
+  const dates = recurringDatesForWeekday(weekday, weeks);
+  // 周期预约不受散客 14 天窗口限制：最后一周落在学期窗口内即可
+  const window = recurringDateWindow();
+  const lastDate = dates[dates.length - 1];
+  if (lastDate > window.end) {
+    return fail(`超出周期预约可申请范围（最多 ${RECURRING_MAX_DAYS} 天）`);
+  }
 
   const request = await db.recurringBooking.create({
     data: {

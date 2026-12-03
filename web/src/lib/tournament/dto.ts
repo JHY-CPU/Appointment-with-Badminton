@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { getRules } from '@/lib/scoring/rules';
 import { parseScoreLog, replayMatch, type MatchSnapshot, type Side } from '@/lib/scoring/engine';
+import { walkoverGames } from '@/lib/scoring/walkover';
 import { computeStandings, type StandingRow } from '@/lib/scheduling/standings';
 
 export interface GameDTO {
@@ -146,7 +147,12 @@ export function computeGroupStandings(
           .map((m) => ({
             homeTeamId: m.homeTeamId as string,
             awayTeamId: m.awayTeamId as string,
-            games: replayMatch(parseScoreLog(m.scoreLog), rules).games,
+            winnerTeamId: m.winnerTeamId,
+            status: m.status,
+            games:
+              m.status === 'WALKOVER' && m.winnerTeamId
+                ? walkoverGames(rules, m.winnerTeamId === m.homeTeamId)
+                : replayMatch(parseScoreLog(m.scoreLog), rules).games,
           })),
       });
       return {
@@ -175,7 +181,12 @@ export function computeGroupStandings(
       .map((m) => ({
         homeTeamId: m.homeTeamId as string,
         awayTeamId: m.awayTeamId as string,
-        games: replayMatch(parseScoreLog(m.scoreLog), rules).games,
+        winnerTeamId: m.winnerTeamId,
+        status: m.status,
+        games:
+          m.status === 'WALKOVER' && m.winnerTeamId
+            ? walkoverGames(rules, m.winnerTeamId === m.homeTeamId)
+            : replayMatch(parseScoreLog(m.scoreLog), rules).games,
       })),
   });
   return [
@@ -187,7 +198,21 @@ export function computeGroupStandings(
   ];
 }
 
-export async function loadTournamentBundle(id: string): Promise<TournamentBundle | null> {
+export interface LoadTournamentBundleOptions {
+  /** 是否返回学号等敏感信息（仅组织者/管理员需要时开启，默认脱敏） */
+  includeStudentIds?: boolean;
+}
+
+/**
+ * 加载赛事完整数据。
+ * 默认对学号脱敏（studentId / partnerStudentId 置 null），只有组织者/管理员
+ * 明确需要时才传 includeStudentIds: true，避免公开页面/接口泄露隐私。
+ */
+export async function loadTournamentBundle(
+  id: string,
+  opts: LoadTournamentBundleOptions = {},
+): Promise<TournamentBundle | null> {
+  const includeStudentIds = opts.includeStudentIds === true;
   const t = await db.tournament.findUnique({
     where: { id },
     include: {
@@ -216,12 +241,12 @@ export async function loadTournamentBundle(id: string): Promise<TournamentBundle
     id: r.id,
     userId: r.userId,
     name: r.user.name,
-    studentId: r.user.studentId,
+    studentId: includeStudentIds ? r.user.studentId : null,
     status: r.status,
     seedScore: r.seedScore,
     teamId: r.teamId,
     teamName: t.teams.find((tm) => tm.id === r.teamId)?.name ?? null,
-    partnerStudentId: r.partnerStudentId,
+    partnerStudentId: includeStudentIds ? r.partnerStudentId : null,
     side: r.side,
   }));
 

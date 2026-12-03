@@ -1,7 +1,7 @@
 import { ok, fail } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { bookCourt, toDateStr, BookingError } from '@/lib/booking';
+import { bookCourt, toDateStr, todayStr, BookingError } from '@/lib/booking';
 import { notify } from '@/lib/notify';
 
 type Params = { params: Promise<{ id: string }> };
@@ -26,10 +26,12 @@ export async function POST(req: Request, { params }: Params) {
   const approve = body.approve === true;
 
   if (!approve) {
-    await db.recurringBooking.update({
-      where: { id },
+    // 条件更新占位：并发审批时只有第一个请求能把 PENDING → REJECTED
+    const claimed = await db.recurringBooking.updateMany({
+      where: { id, status: 'PENDING' },
       data: { status: 'REJECTED', reviewedById: user.id },
     });
+    if (claimed.count === 0) return fail('该申请已处理');
     await notify({
       userId: request.userId,
       type: 'RECURRING_REVIEWED',
@@ -40,31 +42,46 @@ export async function POST(req: Request, { params }: Params) {
     return ok({ status: 'REJECTED' });
   }
 
-  // 重新计算各周日期（以审批日为准）
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  let diff = (request.weekday - d.getDay() + 7) % 7;
-  if (diff === 0) diff = 7;
-  d.setDate(d.getDate() + diff);
+  // 以申请保存的 startDate 为锚点逐周生成（不再按审批日重算，避免批准延迟导致计划漂移）
+  const start = new Date(`${request.startDate}T00:00:00`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(request.startDate) || Number.isNaN(start.getTime())) {
+    return fail('申请的开始日期异常，无法生成');
+  }
   const dates: string[] = [];
   for (let i = 0; i < request.weeks; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i * 7);
     dates.push(toDateStr(d));
-    d.setDate(d.getDate() + 7);
   }
 
+  // 条件更新占位（PENDING → APPROVED）：防止双管理员并发审批重复生成整学期预约；
+  // 生成失败时不回滚占位（避免已建预约与状态不一致），由管理员手动重置申请处理。
+  const claimed = await db.recurringBooking.updateMany({
+    where: { id, status: 'PENDING' },
+    data: { status: 'APPROVED', reviewedById: user.id },
+  });
+  if (claimed.count === 0) return fail('该申请已处理');
+
+  const today = todayStr();
   const created: string[] = [];
   const skipped: { date: string; reason: string }[] = [];
   for (const date of dates) {
+    if (date < today) {
+      skipped.push({ date, reason: '已过期' });
+      continue;
+    }
     try {
-      await bookCourt({
-        userId: request.userId,
-        venueId: request.venueId,
-        courtNo: request.courtNo,
-        date,
-        startHour: request.startHour,
-        hours: request.endHour - request.startHour,
-        note: `周期预约 #${request.id.slice(-6)}`,
-      });
+      await bookCourt(
+        {
+          userId: request.userId,
+          venueId: request.venueId,
+          courtNo: request.courtNo,
+          date,
+          startHour: request.startHour,
+          hours: request.endHour - request.startHour,
+          note: `周期预约 #${request.id.slice(-6)}`,
+        },
+        { allowRecurringDates: true },
+      );
       created.push(date);
     } catch (e) {
       skipped.push({ date, reason: e instanceof BookingError ? e.message : '未知错误' });
@@ -74,14 +91,14 @@ export async function POST(req: Request, { params }: Params) {
   const result = { created, skipped, generatedAt: new Date().toISOString() };
   await db.recurringBooking.update({
     where: { id },
-    data: { status: 'APPROVED', result: JSON.stringify(result), reviewedById: user.id },
+    data: { result: JSON.stringify(result) },
   });
 
   await notify({
     userId: request.userId,
     type: 'RECURRING_REVIEWED',
     title: skipped.length === 0 ? '周期预约已批准' : '周期预约已批准（部分周被跳过）',
-    body: `${request.venue.name} ${request.courtNo} 号场 每周${'日一二三四五六'[request.weekday]} ${pad(request.startHour)}:00-${pad(request.endHour)}:00：成功 ${created.length} 周${skipped.length > 0 ? `，跳过 ${skipped.length} 周（时段冲突或超出个人限额）` : ''}`,
+    body: `${request.venue.name} ${request.courtNo} 号场 每周${'日一二三四五六'[request.weekday]} ${pad(request.startHour)}:00-${pad(request.endHour)}:00：成功 ${created.length} 周${skipped.length > 0 ? `，跳过 ${skipped.length} 周（已过期/时段冲突或超出个人限额）` : ''}`,
     link: '/venues',
   });
 

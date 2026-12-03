@@ -88,7 +88,10 @@ export async function saveLineup(tournamentId: string, payload: TeamLineupPayloa
     throw new TeamLineupError('同一名选手不能同时出现在两个队');
   }
 
-  // 排阵校验
+  // 排阵校验：每场 A/B 侧选手必须分别属于 sides.A / sides.B（不能跨队借人），
+  // 同一人不得同时出现在同一场两侧；团体赛允许兼项（同一人可打多场），不在此限制。
+  const sideA = new Set(payload.sides.A);
+  const sideB = new Set(payload.sides.B);
   for (const type of TEAM_TYPES) {
     const entry = payload.lineup[type.key as keyof TeamLineupPayload['lineup']];
     if (!entry) throw new TeamLineupError(`缺少 ${type.label} 的排阵`);
@@ -102,30 +105,30 @@ export async function saveLineup(tournamentId: string, payload: TeamLineupPayloa
     if (new Set(all).size !== all.length) {
       throw new TeamLineupError(`${type.label} 中存在重复选手`);
     }
-    for (const uid of all) {
-      if (!approvedIds.has(uid)) throw new TeamLineupError(`${type.label} 中包含未报名选手`);
-    }
-    // 性别校验（性别已知时严格执行）
     for (const uid of aPlayers) {
-      const g = genderOf(userById, uid);
-      if (type.key === 'MS' && g === 'FEMALE') throw new TeamLineupError(`男单出现女选手`);
-      if (type.key === 'WS' && g === 'MALE') throw new TeamLineupError(`女单出现男选手`);
+      if (!approvedIds.has(uid) || !sideA.has(uid)) {
+        throw new TeamLineupError(`${type.label} 中 A 队选手不在本队报名名单内`);
+      }
     }
     for (const uid of bPlayers) {
+      if (!approvedIds.has(uid) || !sideB.has(uid)) {
+        throw new TeamLineupError(`${type.label} 中 B 队选手不在本队报名名单内`);
+      }
+    }
+    // 性别校验（性别已知时严格执行；UNKNOWN 放行，避免历史账号无法参赛）
+    for (const uid of all) {
       const g = genderOf(userById, uid);
       if (type.key === 'MS' && g === 'FEMALE') throw new TeamLineupError(`男单出现女选手`);
       if (type.key === 'WS' && g === 'MALE') throw new TeamLineupError(`女单出现男选手`);
+      if (type.key === 'MD' && g === 'FEMALE') throw new TeamLineupError(`男双出现女选手`);
+      if (type.key === 'WD' && g === 'MALE') throw new TeamLineupError(`女双出现男选手`);
     }
-    if (type.key === 'XD' && aPlayers.length === 2) {
-      const ga = aPlayers.map((u) => genderOf(userById, u));
-      const known = ga.filter((g) => g !== 'UNKNOWN');
-      if (known.length === 2 && known[0] === known[1]) {
-        throw new TeamLineupError(`混双需要一男一女`);
-      }
-      const gb = bPlayers.map((u) => genderOf(userById, u));
-      const knownB = gb.filter((g) => g !== 'UNKNOWN');
-      if (knownB.length === 2 && knownB[0] === knownB[1]) {
-        throw new TeamLineupError(`混双需要一男一女`);
+    if (type.key === 'XD') {
+      for (const pair of [aPlayers, bPlayers]) {
+        const known = pair.map((u) => genderOf(userById, u)).filter((g) => g !== 'UNKNOWN');
+        if (known.length === 2 && known[0] === known[1]) {
+          throw new TeamLineupError(`混双需要一男一女`);
+        }
       }
     }
   }

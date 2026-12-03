@@ -36,8 +36,10 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
     }
   }
 
-  const statusAction = (action: string, extra?: object) =>
-    run(async () => {
+  const statusAction = (action: string, extra?: object) => {
+    // 切换动作时复位「强制完赛」确认态，避免误把 force 带到别的操作
+    setForceFinish(false);
+    return run(async () => {
       await api(`/api/tournaments/${t.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ action, ...extra }),
@@ -45,11 +47,24 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
       setForceFinish(false);
       await refresh();
     });
-
-  const finish = () => {
-    if (forceFinish) return statusAction('finish', { force: true });
-    return statusAction('finish');
   };
+
+  const finish = () =>
+    run(async () => {
+      try {
+        await api(`/api/tournaments/${t.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ action: 'finish', ...(forceFinish ? { force: true } : {}) }),
+        });
+        setForceFinish(false);
+        await refresh();
+      } catch (e) {
+        const message = e instanceof Error ? e.message : '';
+        // 仅「还有未完场次」时进入强制完赛确认态；其他失败复位，避免按钮卡在危险态
+        setForceFinish(message.includes('还有') && message.includes('未结束'));
+        throw e;
+      }
+    });
 
   const generate = () =>
     run(async () => {
@@ -172,8 +187,10 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
             )}
             {t.status === 'FINISHED' && <Badge color="gray">赛事已结束</Badge>}
           </div>
-          {msg.includes('还有') && msg.includes('未结束') && !forceFinish && (
-            <p className="mt-3 text-xs font-semibold text-amber-300">确认强制完赛请再点击一次上面的按钮</p>
+          {msg.includes('还有') && msg.includes('未结束') && forceFinish && (
+            <p className="mt-3 text-xs font-semibold text-amber-300">
+              未完场次将按无结果处理，确认强制完赛请再点击一次上面的按钮
+            </p>
           )}
         </Card>
       </section>

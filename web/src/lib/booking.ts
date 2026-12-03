@@ -1,5 +1,6 @@
 // 场地预约服务：透明公开 + 双保险防冲突
 // 开放时段与预约上限为场馆级设置（Venue 表，管理员可调），此处仅为新建场馆的默认值。
+import type { Booking } from '@prisma/client';
 import { db } from '@/lib/db';
 import { notifyBookingSuccess, notify } from '@/lib/notify';
 
@@ -9,7 +10,33 @@ export const DEFAULT_MAX_HOURS_PER_BOOKING = 3;
 export const DEFAULT_MAX_HOURS_PER_USER_PER_DAY = 4;
 export const BOOKABLE_DAYS_AHEAD = 14; // 可约未来 14 天
 
+/**
+ * 周期预约可申请的最大天数（今天起算，含今天）。
+ * 默认 182 天 ≈ 一个学期；可用环境变量 RECURRING_MAX_DAYS 覆盖（限 7-366 天，非法值回退默认）。
+ */
+export const RECURRING_MAX_DAYS = (() => {
+  const n = Number(process.env.RECURRING_MAX_DAYS);
+  return Number.isInteger(n) && n >= 7 && n <= 366 ? n : 182;
+})();
+
 export class BookingError extends Error {}
+
+/**
+ * 是否为数据库层预约冲突（唯一键/触发器兜底）。
+ * SQLite 触发器以 RAISE(ABORT,'booking_overlap') 报错，Prisma 6 会把它映射为
+ * P2003（消息为通用 foreign key 文案，原始 booking_overlap 文本被吞掉），
+ * 因此同时识别 P2003 与错误文本里的 booking_overlap / SQLITE_CONSTRAINT。
+ * 事务内只有 Booking 一次 insert，P2003 在这里即可判定为区间冲突；
+ * 事务内抛出的业务 BookingError 不在此转换。
+ */
+function isBookingOverlapError(err: unknown): boolean {
+  if (err instanceof BookingError) return false;
+  if (err && typeof err === 'object' && (err as { code?: unknown }).code === 'P2003') {
+    return true;
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return /booking_overlap|SQLITE_CONSTRAINT/i.test(message);
+}
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -30,6 +57,28 @@ export function bookableDates(): string[] {
   for (let i = 0; i < BOOKABLE_DAYS_AHEAD; i++) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
     out.push(toDateStr(d));
+  }
+  return out;
+}
+
+/** 周期预约学期窗口：今天 .. 今天 + RECURRING_MAX_DAYS 天（YYYY-MM-DD） */
+export function recurringDateWindow(): { start: string; end: string } {
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + RECURRING_MAX_DAYS);
+  return { start: toDateStr(now), end: toDateStr(end) };
+}
+
+/** 从今天起，下一个指定 weekday 的日期起，连续 weeks 周的日期列表（今天同 weekday 从下周开始） */
+export function recurringDatesForWeekday(weekday: number, weeks: number): string[] {
+  const out: string[] = [];
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  let diff = (weekday - d.getDay() + 7) % 7;
+  if (diff === 0) diff = 7; // 今天同 weekday 也从下周开始
+  d.setDate(d.getDate() + diff);
+  for (let i = 0; i < weeks; i++) {
+    out.push(toDateStr(d));
+    d.setDate(d.getDate() + 7);
   }
   return out;
 }
@@ -118,14 +167,26 @@ export interface BookParams {
   note?: string;
 }
 
-/** 预约场地（事务内重叠校验 + 唯一约束兜底，杜绝同时段双订；限额取场馆设置） */
-export async function bookCourt(params: BookParams) {
+/**
+ * 预约场地（事务内重叠校验 + 唯一约束兜底，杜绝同时段双订；限额取场馆设置）。
+ * opts.allowRecurringDates：周期预约审批生成时置 true，日期校验改用学期窗口
+ * （recurringDateWindow）而非散客的 14 天窗口；其余校验完全一致。
+ */
+export async function bookCourt(params: BookParams, opts: { allowRecurringDates?: boolean } = {}) {
   const { userId, venueId, courtNo, date, startHour, hours } = params;
 
   const venue = await db.venue.findUnique({ where: { id: venueId } });
   if (!venue) throw new BookingError('场馆不存在');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BookingError('日期格式不正确');
-  if (!bookableDates().includes(date)) throw new BookingError('只能预约今天起 14 天内的场地');
+  if (opts.allowRecurringDates) {
+    // 周期预约：落学期窗口内即可（是否已开始由下方 isFutureSlot 统一校验）
+    const win = recurringDateWindow();
+    if (date < win.start || date > win.end) {
+      throw new BookingError(`超出周期预约可预约范围（最多 ${RECURRING_MAX_DAYS} 天）`);
+    }
+  } else if (!bookableDates().includes(date)) {
+    throw new BookingError('只能预约今天起 14 天内的场地');
+  }
   if (!Number.isInteger(courtNo) || courtNo < 1 || courtNo > venue.courtCount) {
     throw new BookingError('场地号不正确');
   }
@@ -141,42 +202,53 @@ export async function bookCourt(params: BookParams) {
   }
   if (!isFutureSlot(date, startHour)) throw new BookingError('不能预约已过去的时段');
 
-  const booking = await db.$transaction(async (tx) => {
-    const overlap = await tx.booking.findFirst({
-      where: {
-        venueId,
-        courtNo,
-        date,
-        startHour: { lt: endHour },
-        endHour: { gt: startHour },
-      },
-    });
-    if (overlap) {
-      throw new BookingError(
-        `预约失败：${courtNo} 号场 ${pad(overlap.startHour)}:00-${pad(overlap.endHour)}:00 已被 ${overlap.userId === userId ? '你' : '其他同学'} 预约`,
-      );
-    }
+  // 数据库触发器兜底：多时段区间重叠时 Booking_no_overlap_* 会在 DB 层 ABORT，
+  // 并发/多实例下事务内重叠查询可能同时通过，这里统一转换为面向用户的业务错误。
+  let booking: Booking;
+  try {
+    booking = await db.$transaction(async (tx) => {
+      const overlap = await tx.booking.findFirst({
+        where: {
+          venueId,
+          courtNo,
+          date,
+          startHour: { lt: endHour },
+          endHour: { gt: startHour },
+        },
+      });
+      if (overlap) {
+        throw new BookingError(
+          `预约失败：${courtNo} 号场 ${pad(overlap.startHour)}:00-${pad(overlap.endHour)}:00 已被 ${overlap.userId === userId ? '你' : '其他同学'} 预约`,
+        );
+      }
 
-    const mine = await tx.booking.findMany({ where: { userId, date } });
-    const used = mine.reduce((s, b) => s + (b.endHour - b.startHour), 0);
-    if (used + hours > venue.maxHoursPerUserPerDay) {
-      throw new BookingError(
-        `每人每天在本馆最多预约 ${venue.maxHoursPerUserPerDay} 小时（你今天已约 ${used} 小时）`,
-      );
-    }
+      const mine = await tx.booking.findMany({ where: { userId, date, venueId } });
+      const used = mine.reduce((s, b) => s + (b.endHour - b.startHour), 0);
+      if (used + hours > venue.maxHoursPerUserPerDay) {
+        throw new BookingError(
+          `每人每天在本馆最多预约 ${venue.maxHoursPerUserPerDay} 小时（你今天已约 ${used} 小时）`,
+        );
+      }
 
-    return tx.booking.create({
-      data: {
-        venueId,
-        courtNo,
-        date,
-        startHour,
-        endHour,
-        userId,
-        note: (params.note ?? '').slice(0, 50),
-      },
+      return tx.booking.create({
+        data: {
+          venueId,
+          courtNo,
+          date,
+          startHour,
+          endHour,
+          userId,
+          note: (params.note ?? '').slice(0, 50),
+        },
+      });
     });
-  });
+  } catch (err) {
+    // 触发器/唯一约束命中的并发冲突 → 友好提示；其余错误（含事务内 BookingError）照旧抛出
+    if (isBookingOverlapError(err)) {
+      throw new BookingError('该时段刚被其他用户预约或数据已变化，请刷新后重试');
+    }
+    throw err;
+  }
 
   // 预约成功通知（事务成功后）
   await notifyBookingSuccess({
@@ -237,6 +309,23 @@ export async function joinWaitlist(params: {
   if (!venue) throw new BookingError('场馆不存在');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BookingError('日期格式不正确');
   if (!bookableDates().includes(date)) throw new BookingError('只能候补未来 14 天内的时段');
+
+  // 与 bookCourt 同强度校验，防止绕过预约接口直接构造非法候补（脏数据/越权时段）
+  if (!Number.isInteger(courtNo) || courtNo < 1 || courtNo > venue.courtCount) {
+    throw new BookingError('场地号不正确');
+  }
+  if (!Number.isInteger(startHour)) throw new BookingError('起始时段不正确');
+  if (startHour < venue.openHour) {
+    throw new BookingError(`候补时段需在 ${pad(venue.openHour)}:00 - ${pad(venue.closeHour)}:00 之间`);
+  }
+  if (!Number.isInteger(endHour)) throw new BookingError('结束时段的格式不正确');
+  if (endHour > venue.closeHour) {
+    throw new BookingError(`候补时段需在 ${pad(venue.openHour)}:00 - ${pad(venue.closeHour)}:00 之间（本馆 ${pad(venue.closeHour)}:00 关门）`);
+  }
+  if (endHour <= startHour) throw new BookingError('结束时间必须晚于开始时间');
+  if (endHour - startHour > venue.maxHoursPerBooking) {
+    throw new BookingError(`单笔最多候补 ${venue.maxHoursPerBooking} 小时`);
+  }
   if (!isFutureSlot(date, startHour)) throw new BookingError('该时段已开始');
 
   const dup = await db.waitlistEntry.findFirst({
@@ -336,14 +425,28 @@ export async function processWaitlist(venueId: string, date: string): Promise<vo
   }
 }
 
-/** 候补计数（看板展示：每个被占用的格子上有多少人在排队） */
-export async function waitlistCounts(venueId: string, date: string) {
-  const entries = await db.waitlistEntry.findMany({
-    where: { venueId, date, status: 'WAITING' },
-  });
+export interface WaitlistCountEntry {
+  courtNo: number;
+  startHour: number;
+  endHour: number;
+}
+
+/**
+ * 候补计数区间夹取（纯函数，便于单测）：
+ * 越界/非法 entry 直接跳过，时段夹在 [openHour, closeHour) 内。
+ * 即使库里有历史脏数据，也不会让看板响应体被放大。
+ */
+export function clampWaitlistCounts(
+  entries: WaitlistCountEntry[],
+  bounds: { courtCount: number; openHour: number; closeHour: number },
+): { courtNo: number; startHour: number; count: number }[] {
   const map = new Map<string, number>();
   for (const e of entries) {
-    for (let h = e.startHour; h < e.endHour; h++) {
+    if (!Number.isInteger(e.courtNo) || e.courtNo < 1 || e.courtNo > bounds.courtCount) continue;
+    if (!Number.isInteger(e.startHour) || !Number.isInteger(e.endHour)) continue;
+    const from = Math.max(bounds.openHour, e.startHour);
+    const to = Math.min(bounds.closeHour, e.endHour);
+    for (let h = from; h < to; h += 1) {
       const key = `${e.courtNo}-${h}`;
       map.set(key, (map.get(key) ?? 0) + 1);
     }
@@ -352,6 +455,16 @@ export async function waitlistCounts(venueId: string, date: string) {
     const [courtNo, startHour] = key.split('-').map(Number);
     return { courtNo, startHour, count };
   });
+}
+
+/** 候补计数（看板展示：每个被占用的格子上有多少人在排队） */
+export async function waitlistCounts(venueId: string, date: string) {
+  const venue = await db.venue.findUnique({ where: { id: venueId } });
+  if (!venue) return [];
+  const entries = await db.waitlistEntry.findMany({
+    where: { venueId, date, status: 'WAITING' },
+  });
+  return clampWaitlistCounts(entries, venue);
 }
 
 /** 我的预约（含场馆名，按时间倒序） */

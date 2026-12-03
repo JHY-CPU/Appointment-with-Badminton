@@ -1,8 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { isRulesId, DEFAULT_RULES_ID } from '@/lib/scoring/rules';
+import { rateLimit } from '@/lib/ratelimit';
 
 const TYPES = ['SINGLES', 'DOUBLES', 'MIXED'];
 const FORMATS = ['ROUND_ROBIN', 'KNOCKOUT', 'GROUP_KNOCKOUT', 'TEAM'];
@@ -36,6 +37,13 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
+
+  // 建赛为重操作：每用户每小时最多 5 场，防脚本批量建赛
+  if (!rateLimit(`tournament:create:${user.id}`, 5, 60 * 60 * 1000)) {
+    return fail('创建赛事过于频繁，请稍后再试', 429);
+  }
+  const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
+  if (tooLarge) return tooLarge;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const name = String(body.name ?? '').trim();

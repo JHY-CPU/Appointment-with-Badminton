@@ -67,7 +67,10 @@ export async function getProfileData(userId: string) {
     const won = m.winnerTeamId ? m.winnerTeamId === myTeam?.id : null;
 
     let score = '判负';
-    if (m.status !== 'WALKOVER') {
+    if (m.status === 'WALKOVER') {
+      // 弃权/判负按实际胜负方向展示，便于区分「对手弃权我胜」与「我弃权负」
+      score = won === null ? '弃权' : won ? '胜（弃权）' : '负（弃权）';
+    } else {
       const snap = replayMatch(parseScoreLog(m.scoreLog), getRules(m.tournament.rulesId));
       // 以我的视角展示局分（我方分数在前）
       const flip = !isHome;

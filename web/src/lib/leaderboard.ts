@@ -2,7 +2,8 @@
 // 总榜（个人全部战绩，胜场→净胜局→净胜分）+ 单打 / 双打组合（按组合为单位）/ 团体（按代表队）
 import { db } from '@/lib/db';
 import { getRules } from '@/lib/scoring/rules';
-import { parseScoreLog, replayMatch } from '@/lib/scoring/engine';
+import { parseScoreLog, replayMatch, type CompletedGame } from '@/lib/scoring/engine';
+import { walkoverGames } from '@/lib/scoring/walkover';
 
 export interface RankingRow {
   key: string;
@@ -17,6 +18,39 @@ export interface RankingRow {
   gamesLost?: number;
   pointsFor?: number;
   pointsAgainst?: number;
+}
+
+export interface GameStatRow {
+  wins: number;
+  losses: number;
+  played: number;
+  gamesWon: number;
+  gamesLost: number;
+  pointsFor: number;
+  pointsAgainst: number;
+}
+
+/**
+ * 给一组选手累加同一场比赛的局分/得分（双打两人各记一份）。
+ * 纯函数便于单测：stats 中不存在的 id 直接跳过（如某侧 Team 缺失）。
+ */
+export function applyGameStats(
+  stats: Map<string, GameStatRow>,
+  ids: string[],
+  games: CompletedGame[],
+  side: 'home' | 'away',
+): void {
+  for (const id of ids) {
+    const row = stats.get(id);
+    if (!row) continue;
+    for (const g of games) {
+      const won = (g.winner === 'home') === (side === 'home');
+      if (won) row.gamesWon += 1;
+      else row.gamesLost += 1;
+      row.pointsFor += side === 'home' ? g.a : g.b;
+      row.pointsAgainst += side === 'home' ? g.b : g.a;
+    }
+  }
 }
 
 /** 总榜（兼容旧接口）：全部完赛场次按个人累计，排序 胜场→净胜局→净胜分 */
@@ -35,17 +69,8 @@ export async function computeLeaderboard(limit = 50): Promise<RankingRow[]> {
     },
   });
 
-  interface Row {
-    wins: number;
-    losses: number;
-    played: number;
-    gamesWon: number;
-    gamesLost: number;
-    pointsFor: number;
-    pointsAgainst: number;
-  }
-  const stats = new Map<string, Row>();
-  const entry = (id: string): Row => {
+  const stats = new Map<string, GameStatRow>();
+  const entry = (id: string): GameStatRow => {
     let r = stats.get(id);
     if (!r) {
       r = { wins: 0, losses: 0, played: 0, gamesWon: 0, gamesLost: 0, pointsFor: 0, pointsAgainst: 0 };
@@ -63,7 +88,11 @@ export async function computeLeaderboard(limit = 50): Promise<RankingRow[]> {
       ? [m.awayTeam.player1Id, m.awayTeam.player2Id].filter((x): x is string => Boolean(x))
       : [];
     const rules = getRules(m.tournament.rulesId);
-    const games = replayMatch(parseScoreLog(m.scoreLog), rules).games;
+    // 弃权场没有逐分记录：按所用规则的常规比分补记（BWF 惯例），与逐分回放解耦
+    const games =
+      m.status === 'WALKOVER' && m.winnerTeamId
+        ? walkoverGames(rules, homeWon)
+        : replayMatch(parseScoreLog(m.scoreLog), rules).games;
     for (const id of homeIds) {
       const r = entry(id);
       r.played += 1;
@@ -76,21 +105,10 @@ export async function computeLeaderboard(limit = 50): Promise<RankingRow[]> {
       if (homeWon) r.losses += 1;
       else r.wins += 1;
     }
-    for (const g of games) {
-      const home = entry(m.homeTeam!.id);
-      const away = entry(m.awayTeam!.id);
-      if (g.winner === 'home') {
-        home.gamesWon += 1;
-        away.gamesLost += 1;
-      } else {
-        away.gamesWon += 1;
-        home.gamesLost += 1;
-      }
-      home.pointsFor += g.a;
-      home.pointsAgainst += g.b;
-      away.pointsFor += g.b;
-      away.pointsAgainst += g.a;
-    }
+    // 局分/得分必须累加到「真实选手」上（双打两人各记一份），
+    // 不能再用 Team.id 作为统计 key，否则会生成查不到用户的「未知选手」幽灵行。
+    applyGameStats(stats, homeIds, games, 'home');
+    applyGameStats(stats, awayIds, games, 'away');
   }
 
   if (stats.size === 0) return [];

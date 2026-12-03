@@ -84,17 +84,32 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
   });
   if (!reg || reg.status === 'WITHDRAWN') return fail('未找到有效报名');
 
+  const t = await db.tournament.findUnique({
+    where: { id: tournamentId },
+    select: { status: true },
+  });
+  if (!t) return fail('赛事不存在', 404);
+  // 赛程生成后退出报名会破坏已排赛程 / 已完赛成绩
+  if (!['REGISTRATION', 'GROUPING'].includes(t.status)) {
+    return fail('赛程已生成，不能移除报名');
+  }
+
   await db.registration.update({
     where: { id: reg.id },
     data: { status: 'WITHDRAWN', teamId: null },
   });
 
-  // 队伍若再无有效成员则删除
+  // 队伍若再无有效成员则删除；已被比赛引用的队伍保留，避免破坏赛程与成绩
   if (reg.teamId) {
     const activeMembers = await db.registration.count({
       where: { teamId: reg.teamId, status: { not: 'WITHDRAWN' } },
     });
-    if (activeMembers === 0) await db.team.delete({ where: { id: reg.teamId } });
+    if (activeMembers === 0) {
+      const referenced = await db.match.count({
+        where: { OR: [{ homeTeamId: reg.teamId }, { awayTeamId: reg.teamId }] },
+      });
+      if (referenced === 0) await db.team.delete({ where: { id: reg.teamId } });
+    }
   }
 
   return ok({ withdrawn: true });

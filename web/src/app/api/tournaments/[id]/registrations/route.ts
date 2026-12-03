@@ -34,6 +34,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return ok({ status: 'APPROVED' });
     }
     case 'remove': {
+      // 赛程生成后再移除报名会破坏已排赛程 / 已完赛成绩，只允许报名与分组阶段操作
+      if (!['REGISTRATION', 'GROUPING'].includes(ctx.tournament.status)) {
+        return fail('赛程已生成，不能移除报名');
+      }
       await db.registration.update({
         where: { id: reg.id },
         data: { status: 'WITHDRAWN', teamId: null },
@@ -42,7 +46,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         const activeMembers = await db.registration.count({
           where: { teamId: reg.teamId, status: { not: 'WITHDRAWN' } },
         });
-        if (activeMembers === 0) await db.team.delete({ where: { id: reg.teamId } });
+        // 无其他有效成员时才尝试删队；队伍若已被比赛引用（homeTeamId/awayTeamId）则保留，
+        // 避免破坏已生成的赛程与完赛成绩（队伍仅逻辑退役，不再有有效报名）
+        if (activeMembers === 0) {
+          const referenced = await db.match.count({
+            where: { OR: [{ homeTeamId: reg.teamId }, { awayTeamId: reg.teamId }] },
+          });
+          if (referenced === 0) await db.team.delete({ where: { id: reg.teamId } });
+        }
       }
       const tournament = await db.tournament.findUnique({
         where: { id: tournamentId },

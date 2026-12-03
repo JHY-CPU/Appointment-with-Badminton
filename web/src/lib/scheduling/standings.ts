@@ -4,7 +4,15 @@ import type { CompletedGame } from '@/lib/scoring/engine';
 
 export interface StandingsInput {
   teamIds: string[]; // 组内队伍，按种子序
-  matches: { homeTeamId: string; awayTeamId: string; games: CompletedGame[] }[];
+  matches: {
+    homeTeamId: string;
+    awayTeamId: string;
+    games: CompletedGame[];
+    /** 判负/弃权时的胜者队伍（WALKOVER 没有逐分记录，不能用 games 判胜负） */
+    winnerTeamId?: string | null;
+    /** 比赛状态：WALKOVER 时按 winnerTeamId 判定胜负 */
+    status?: string;
+  }[];
 }
 
 export interface StandingRow {
@@ -51,6 +59,20 @@ export function computeStandings(input: StandingsInput): StandingRow[] {
       home.pointsAgainst += g.b;
       away.pointsFor += g.b;
       away.pointsAgainst += g.a;
+    }
+    // 判负（WALKOVER）没有逐分记录（scoreLog 为空），按 winnerTeamId 判定胜负；
+    // 兼容「无比分但已有胜者」的历史数据。局分/得分仍按实际 games 累加，
+    // 弃权是否补记 21-0（或 15-0）待产品确认，暂不虚构比分。
+    const walkover = m.status === 'WALKOVER' || (m.games.length === 0 && !!m.winnerTeamId);
+    if (walkover) {
+      if (m.winnerTeamId === m.homeTeamId) {
+        home.wins += 1;
+        away.losses += 1;
+      } else {
+        away.wins += 1;
+        home.losses += 1;
+      }
+      continue;
     }
     const homeWin = m.games.filter((g) => g.winner === 'home').length > m.games.filter((g) => g.winner === 'away').length;
     if (homeWin) {

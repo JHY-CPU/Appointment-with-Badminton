@@ -41,11 +41,15 @@ export default async function TournamentDetailPage({
 }) {
   const { id } = await params;
   const tab = (await searchParams).tab ?? 'overview';
-  const bundle = await loadTournamentBundle(id);
-  if (!bundle) notFound();
   const user = await getCurrentUser();
+  let bundle = await loadTournamentBundle(id);
+  if (!bundle) notFound();
+  const isOrganizer = !!user && (user.role === 'ADMIN' || bundle.tournament.organizerId === user.id);
+  // 学号脱敏：仅组织者/管理员加载学号，公开访问默认隐藏该列
+  if (isOrganizer) {
+    bundle = (await loadTournamentBundle(id, { includeStudentIds: true })) ?? bundle;
+  }
   const t = bundle.tournament;
-  const isOrganizer = !!user && (user.role === 'ADMIN' || t.organizerId === user.id);
   const activeRegs = bundle.registrations.filter((r) => r.status !== 'WITHDRAWN');
   const myReg = user ? activeRegs.find((r) => r.userId === user.id) : undefined;
   const rules = getRules(t.rulesId);
@@ -258,7 +262,7 @@ export default async function TournamentDetailPage({
                   <tr className="border-b border-edge text-left text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
                     <th className="py-2 pr-3">#</th>
                     <th className="py-2 pr-3">姓名</th>
-                    <th className="py-2 pr-3">学号</th>
+                    {isOrganizer && <th className="py-2 pr-3">学号</th>}
                     <th className="py-2 pr-3">队伍</th>
                     <th className="py-2 pr-3">水平分</th>
                     <th className="py-2">状态</th>
@@ -269,7 +273,9 @@ export default async function TournamentDetailPage({
                     <tr key={r.id} className="border-b border-edge/50">
                       <td className="py-2 pr-3 font-mono text-slate-600">{String(i + 1).padStart(2, '0')}</td>
                       <td className="py-2 pr-3 font-bold text-white">{r.name}</td>
-                      <td className="py-2 pr-3 font-mono text-slate-500">{r.studentId || '—'}</td>
+                      {isOrganizer && (
+                        <td className="py-2 pr-3 font-mono text-slate-500">{r.studentId || '—'}</td>
+                      )}
                       <td className="py-2 pr-3 text-slate-300">{r.teamName || '—'}</td>
                       <td className="py-2 pr-3 font-mono text-slate-400">{r.seedScore}</td>
                       <td className="py-2">

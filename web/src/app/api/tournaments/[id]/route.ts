@@ -1,7 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { ok, fail } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
-import { requireTournamentAdmin } from '@/lib/access';
+import { requireTournamentAdmin, isTournamentAdmin } from '@/lib/access';
 import { db } from '@/lib/db';
 import { loadTournamentBundle } from '@/lib/tournament/dto';
 
@@ -9,10 +9,13 @@ type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, { params }: Params) {
   const { id } = await params;
-  const bundle = await loadTournamentBundle(id);
-  if (!bundle) return fail('赛事不存在', 404);
+  // 学号脱敏：只有组织者/管理员在接口里能看到学号，公开访问一律返回 null
   const user = await getCurrentUser();
-  const isOrganizer = user ? user.role === 'ADMIN' || bundle.tournament.organizerId === user.id : false;
+  const t = await db.tournament.findUnique({ where: { id } });
+  if (!t) return fail('赛事不存在', 404);
+  const isOrganizer = isTournamentAdmin(t, user);
+  const bundle = await loadTournamentBundle(id, { includeStudentIds: isOrganizer });
+  if (!bundle) return fail('赛事不存在', 404);
   return ok({ ...bundle, isOrganizer });
 }
 

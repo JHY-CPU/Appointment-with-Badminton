@@ -83,6 +83,34 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return fail('单笔预约上限不能超过单日开放时长');
   }
 
+  // 开放时段调整：不允许留下不在新时段内的未来预约（否则看板上会出现幽灵预约）
+  const hoursChanged =
+    (data.openHour !== undefined && openHour !== venue.openHour) ||
+    (data.closeHour !== undefined && closeHour !== venue.closeHour);
+  if (hoursChanged) {
+    const outside = await db.booking.count({
+      where: {
+        venueId: id,
+        date: { gte: todayStr() },
+        OR: [{ startHour: { lt: openHour } }, { endHour: { gt: closeHour } }],
+      },
+    });
+    if (outside > 0) {
+      return fail(`还有 ${outside} 个未来预约不在新的开放时段内，请先处理后再修改`);
+    }
+  }
+  // 单笔上限调小：不允许留下时长超过新上限的未来预约
+  if (data.maxHoursPerBooking !== undefined && maxHoursPerBooking < venue.maxHoursPerBooking) {
+    const future = await db.booking.findMany({
+      where: { venueId: id, date: { gte: todayStr() } },
+      select: { startHour: true, endHour: true },
+    });
+    const over = future.filter((b) => b.endHour - b.startHour > maxHoursPerBooking).length;
+    if (over > 0) {
+      return fail(`还有 ${over} 个未来预约的时长超过新的单笔上限，请先处理后再修改`);
+    }
+  }
+
   const updated = await db.venue.update({ where: { id }, data });
   return ok({
     id: updated.id,

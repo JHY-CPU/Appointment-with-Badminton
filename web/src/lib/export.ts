@@ -31,7 +31,7 @@ function scoreText(
     score: { games: { a: number; b: number }[]; current: { a: number; b: number } };
   },
 ): string {
-  if (m.status === 'WALKOVER') return '判负';
+  if (m.status === 'WALKOVER') return '弃权';
   const done = m.score.games.map((g) => `${g.a}-${g.b}`);
   if (m.status === 'IN_PROGRESS') done.push(`${m.score.current.a}-${m.score.current.b}`);
   return done.join(' ');
@@ -92,15 +92,15 @@ export async function tournamentWorkbook(
     setWidths(ws2, [8, 8, 18, 6, 6, 6, 10, 10]);
   }
 
-  // Sheet3 报名名单
+  // Sheet3 报名名单（学号属隐私字段，成绩册不导出）
   const ws3 = wb.addWorksheet('报名名单');
-  ws3.addRow(['序号', '姓名', '学号', '队伍', '水平分', '状态']);
+  ws3.addRow(['序号', '姓名', '队伍', '水平分', '状态']);
   styleHeader(ws3.getRow(1));
   const activeRegs = bundle.registrations.filter((r) => r.status !== 'WITHDRAWN');
   activeRegs.forEach((r, i) => {
-    ws3.addRow([i + 1, r.name, r.studentId ?? '', r.teamName ?? '', r.seedScore, REG_STATUS_LABELS[r.status] ?? r.status]);
+    ws3.addRow([i + 1, r.name, r.teamName ?? '', r.seedScore, REG_STATUS_LABELS[r.status] ?? r.status]);
   });
-  setWidths(ws3, [8, 12, 14, 18, 8, 10]);
+  setWidths(ws3, [8, 12, 18, 8, 10]);
 
   const buffer = await wb.xlsx.writeBuffer();
   const safeName = bundle.tournament.name.replace(/[\\/:*?"<>|]/g, '');

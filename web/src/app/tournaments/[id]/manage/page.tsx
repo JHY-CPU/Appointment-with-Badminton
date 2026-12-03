@@ -18,5 +18,7 @@ export default async function ManagePage({ params }: { params: Promise<{ id: str
       </p>
     );
   }
-  return <ManageClient initial={bundle} />;
+  // 组织者后台需要查看报名者学号（公开接口默认脱敏）
+  const fullBundle = (await loadTournamentBundle(id, { includeStudentIds: true })) ?? bundle;
+  return <ManageClient initial={fullBundle} />;
 }
