@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { isFriend } from '@/lib/social';
@@ -101,6 +101,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   if (!rateLimit(`dm:${user.id}`, 30, 60000)) {
     return fail('发送过于频繁，请稍后再试', 429);
   }
+
+  const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
+  if (tooLarge) return tooLarge;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const content = String(body.content ?? '').trim();

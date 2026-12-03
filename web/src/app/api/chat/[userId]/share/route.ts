@@ -1,8 +1,7 @@
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { isFriend } from '@/lib/social';
-import { rateLimit } from '@/lib/ratelimit';
 import { publishDm } from '@/lib/chat-events';
 import { notify } from '@/lib/notify';
 
@@ -15,6 +14,9 @@ export async function POST(req: Request, { params }: Params) {
   if (!user) return fail('请先登录', 401);
   if (other === user.id) return fail('不能给自己发消息');
   if (!(await isFriend(user.id, other))) return fail('仅好友之间可以私聊', 403);
+
+  const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
+  if (tooLarge) return tooLarge;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const meetupId = String(body.meetupId ?? '');

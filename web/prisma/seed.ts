@@ -1,26 +1,91 @@
 import 'dotenv/config';
+import { randomBytes } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
 import { hashSync } from 'bcryptjs';
 
 const db = new PrismaClient();
 
+/** demo 模式固定管理员（仅本地开发/冒烟脚本使用，生产禁止） */
+const DEMO_EMAIL = 'admin@demo.cn';
+const DEMO_PASSWORD = 'admin123';
+
+/**
+ * 初始化管理员账号：
+ * - demo 模式：固定 admin@demo.cn / admin123，兼容本地 smoke 脚本，并打印醒目警告；
+ * - 非 demo：已存在则不改密码、只提示；不存在则用 ADMIN_PASSWORD（≥8 位）创建，
+ *   未设置时生成一次性强随机口令并只打印一次，提示登录 /account/password 修改。
+ */
+async function ensureAdmin(demo: boolean) {
+  const adminEmail = (process.env.ADMIN_EMAIL ?? '').trim().toLowerCase() || DEMO_EMAIL;
+  const existing = await db.user.findUnique({ where: { email: adminEmail } });
+
+  if (demo) {
+    const admin = existing
+      ? await db.user.update({
+          where: { id: existing.id },
+          data: { passwordHash: hashSync(DEMO_PASSWORD, 10), role: 'ADMIN' },
+        })
+      : await db.user.create({
+          data: {
+            email: adminEmail,
+            passwordHash: hashSync(DEMO_PASSWORD, 10),
+            name: '系统管理员',
+            studentId: '00000001',
+            role: 'ADMIN',
+          },
+        });
+    console.log(`🔑 演示管理员账号：${adminEmail} / ${DEMO_PASSWORD}`);
+    console.log('⚠️ 演示口令仅限本地开发，生产请设置 ADMIN_PASSWORD');
+    return admin;
+  }
+
+  if (existing) {
+    if (existing.role === 'ADMIN') {
+      console.log(`🔑 管理员账号已存在：${adminEmail}（不修改密码；如需修改请登录 /account/password）`);
+    } else {
+      console.log(`🔑 账号 ${adminEmail} 已存在但不是管理员，跳过初始化（请检查 ADMIN_EMAIL）`);
+    }
+    return existing;
+  }
+
+  const envPassword = process.env.ADMIN_PASSWORD ?? '';
+  let password: string;
+  let generated = false;
+  if (envPassword) {
+    if (envPassword.length < 8) {
+      throw new Error('ADMIN_PASSWORD 至少 8 位（生产初始化管理员，拒绝弱口令）');
+    }
+    password = envPassword;
+  } else {
+    password = randomBytes(12).toString('base64url');
+    generated = true;
+  }
+
+  const admin = await db.user.create({
+    data: {
+      email: adminEmail,
+      passwordHash: hashSync(password, 10),
+      name: '系统管理员',
+      studentId: '00000001',
+      role: 'ADMIN',
+    },
+  });
+
+  if (generated) {
+    console.log(`🔑 已生成一次性管理员口令：${adminEmail} / ${password}`);
+    console.log('   该口令只打印这一次，请立即登录 /account/password 修改；');
+    console.log('   如需固定口令，请设置 ADMIN_PASSWORD（≥8 位）后删除该账号重新执行 seed。');
+  } else {
+    console.log(`🔑 管理员账号：${adminEmail}（口令来自 ADMIN_PASSWORD，请立即登录 /account/password 修改）`);
+  }
+  return admin;
+}
+
 async function main() {
   const demo = process.argv.includes('--demo');
 
-  // 管理员账号（首个注册用户也会自动成为 ADMIN）
-  const existingAdmin = await db.user.findUnique({ where: { email: 'admin@demo.cn' } });
-  if (!existingAdmin) {
-    await db.user.create({
-      data: {
-        email: 'admin@demo.cn',
-        passwordHash: hashSync('admin123', 10),
-        name: '系统管理员',
-        studentId: '00000001',
-        role: 'ADMIN',
-      },
-    });
-  }
-  console.log('🔑 管理员账号：admin@demo.cn / admin123');
+  // 管理员账号：由 seed 按 ADMIN_EMAIL 初始化（注册不再自动产生管理员）
+  const admin = await ensureAdmin(demo);
 
   if (!demo) return;
 
@@ -76,7 +141,7 @@ async function main() {
       advancePerGroup: 2,
       startDate: new Date(Date.now() + 7 * 24 * 3600 * 1000),
       registrationDeadline: new Date(Date.now() + 3 * 24 * 3600 * 1000),
-      organizerId: existingAdmin?.id ?? (await db.user.findFirst({ where: { role: 'ADMIN' } }))!.id,
+      organizerId: admin.id,
       status: 'REGISTRATION',
     },
   });
@@ -144,7 +209,7 @@ async function main() {
   }
 
   console.log(`🏸 演示赛事已创建（12 名选手待审核）`);
-  console.log(`   登录 admin@demo.cn 后到「组织者后台」审核报名并生成赛程`);
+  console.log(`   登录 ${admin.email} 后到「组织者后台」审核报名并生成赛程`);
 }
 
 main()

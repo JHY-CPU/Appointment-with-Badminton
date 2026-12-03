@@ -1,8 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { FORUM_CATEGORIES } from '@/lib/labels';
+import { rateLimit } from '@/lib/ratelimit';
 
 /** 帖子列表（置顶优先，按最近活跃排序） */
 export async function GET(req: NextRequest) {
@@ -33,6 +34,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
+
+  // 每用户每分钟最多 5 帖，防灌水刷屏
+  if (!rateLimit(`forum:post:${user.id}`, 5, 60 * 1000)) {
+    return fail('发帖过于频繁，请稍后再试', 429);
+  }
+  const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
+  if (tooLarge) return tooLarge;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const title = String(body.title ?? '').trim();

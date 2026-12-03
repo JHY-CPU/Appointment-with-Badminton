@@ -1,16 +1,24 @@
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { notifyMeetupJoined } from '@/lib/notify';
+import { rateLimit } from '@/lib/ratelimit';
 
 
 type Params = { params: Promise<{ id: string }> };
 
 /** 一键加入约球（满员自动锁定） */
-export async function POST(_req: Request, { params }: Params) {
+export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
+
+  // 每用户每分钟最多加入 10 场，防脚本批量占位
+  if (!rateLimit(`meetup:join:${user.id}`, 10, 60 * 1000)) {
+    return fail('加入约球过于频繁，请稍后再试', 429);
+  }
+  const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
+  if (tooLarge) return tooLarge;
 
   const meetup = await db.meetup.findUnique({
     where: { id },

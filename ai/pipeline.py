@@ -18,17 +18,54 @@ probe（ffprobe/CV 探测时长帧率）
 ## 追踪器
 
 - **SimpleDetector（默认，开箱即用）**：OpenCV 高亮小目标运动追踪。
-  对固定机位、球场背景较暗的视频效果良好；无需任何模型权重。
-- **TrackNetV3Detector（可选升级）**：接入 TrackNetV3 官方权重，精准追踪高速小球。
-  启用方式见 README.md「接入 TrackNetV3」——权重就位后自动生效，失败自动回退 SimpleDetector。
+  对固定机位、球场背景较暗的视频效果良好；无需任何模型权重，内存占用低。
+- **TrackNetV3Detector（显式可选升级）**：接入 TrackNetV3 官方权重，精准追踪高速小球。
+  仅当 `AI_DETECTOR=tracknet` 或 `AI_ENABLE_TRACKNET=true` 时才尝试（用户决策 4A：
+  默认不加载 136MB 权重 + 全帧数组）；失败打印警告并回退 SimpleDetector。
+
+## 资源上限
+
+- `AI_MAX_WIDTH`（默认 1280，范围 320-3840）：SimpleDetector 读帧后若宽于上限，先等比例
+  缩小再处理，降低长视频内存/耗时；轨迹坐标基于缩放后帧（回合切分/剪辑按时间，不受影响）。
 """
 
 import json
 import math
+import os
+import subprocess
 from pathlib import Path
 
 import cv2
 import numpy as np
+
+
+def _max_frame_width() -> int:
+    """AI_MAX_WIDTH：追踪处理帧宽上限（默认 1920，范围 320-3840），越界夹到边界。
+
+    默认 1920 只对 4K 等超宽视频降采样，1080p 比赛视频保持原始分辨率、检测精度不受影响；
+    轨迹坐标在返回前会还原到原始分辨率（见 track_ball_simple），保证场地标定/热图/前端叠加一致。
+    """
+    raw = os.getenv("AI_MAX_WIDTH", "").strip()
+    try:
+        width = int(raw)
+    except (TypeError, ValueError):
+        return 1920
+    return min(3840, max(320, width))
+
+
+def tracknet_enabled() -> bool:
+    """TrackNetV3 是否被显式启用（用户决策 4A：默认关闭，省内存）。
+
+    `AI_DETECTOR=tracknet` 或 `AI_ENABLE_TRACKNET=true` 才启用，大小写不敏感。
+    """
+    detector = os.getenv("AI_DETECTOR", "").strip().lower()
+    flag = os.getenv("AI_ENABLE_TRACKNET", "").strip().lower()
+    return detector == "tracknet" or flag == "true"
+
+
+def default_detector_name() -> str:
+    """healthz 展示的默认检测器：只反映配置意图，TrackNet 实际失败时仍回退 simple-cv。"""
+    return "tracknet-v3" if tracknet_enabled() else "simple-cv"
 
 
 def imwrite_unicode(path: str | Path, img: np.ndarray) -> bool:
@@ -62,17 +99,21 @@ def probe_video(video_path: str) -> dict:
 def track_ball_simple(video_path: str, progress_cb=None) -> list[tuple[float, float, float]]:
     """SimpleDetector：逐帧寻找高亮小目标，结合运动连续性锁定球体。
 
-    返回轨迹点 [(t_sec, x, y), ...]。
+    返回轨迹点 [(t_sec, x, y), ...]；坐标统一为**原始视频分辨率**。
+    宽超过 AI_MAX_WIDTH 时会先用缩放帧检测（省内存），再把检测坐标按缩放比例还原，
+    这样下游场地标定（四点来自原始首帧）、热图、剪辑与前端叠加都保持同一坐标系。
     """
     cap = cv2.VideoCapture(str(video_path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30
     width = cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 1280
+    max_width = _max_frame_width()  # AI_MAX_WIDTH：帧宽上限，默认 1920（只压 4K）
     points: list[tuple[float, float, float]] = []
 
     prev: tuple[float, float] | None = None
     lost = 0
     lose_reset = max(int(fps * 0.5), 5)  # 连续丢失 0.5s 才重置跟踪
-    max_step = width * 0.16  # 单帧最大位移（球不可能瞬移）
+    # 单帧最大位移按处理帧宽估算（内部追踪坐标都在缩放帧内）
+    max_step = min(width, max_width) * 0.16  # 单帧最大位移（球不可能瞬移）
     min_area, max_area = 2, 160
     max_side = 40
 
@@ -84,6 +125,17 @@ def track_ball_simple(video_path: str, progress_cb=None) -> list[tuple[float, fl
         ret, frame = cap.read()
         if not ret:
             break
+        # 分辨率上限（用户决策 3A）：宽于 AI_MAX_WIDTH 的帧先等比例缩小再检测，省内存；
+        # 检测出坐标后乘 inv_scale 还原到原始分辨率（下游标定/热图/前端一致）。
+        inv_scale = 1.0
+        if frame.shape[1] > max_width:
+            scale = max_width / frame.shape[1]
+            inv_scale = 1.0 / scale
+            frame = cv2.resize(
+                frame,
+                (max_width, max(1, int(frame.shape[0] * scale))),
+                interpolation=cv2.INTER_AREA,
+            )
         t = frame_idx / fps
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
@@ -117,7 +169,8 @@ def track_ball_simple(video_path: str, progress_cb=None) -> list[tuple[float, fl
         if chosen is not None:
             prev = chosen
             lost = 0
-            points.append((t, chosen[0], chosen[1]))
+            # 还原到原始分辨率坐标（未缩放时 inv_scale=1）
+            points.append((t, chosen[0] * inv_scale, chosen[1] * inv_scale))
         else:
             lost += 1
             if lost > lose_reset:
@@ -135,15 +188,21 @@ def track_ball_simple(video_path: str, progress_cb=None) -> list[tuple[float, fl
 
 
 def track_ball(video_path: str, progress_cb=None) -> tuple[list[tuple[float, float, float]], str]:
-    """追踪入口：优先 TrackNetV3（权重就位时），失败回退 SimpleDetector。"""
-    try:
-        from detector import track_ball_tracknet  # 可选升级，见 ai/README.md
+    """追踪入口：默认只走 SimpleDetector；仅显式启用时才尝试 TrackNetV3（失败自动回退）。
 
-        points = track_ball_tracknet(video_path, progress_cb)
-        if points:
-            return points, "tracknet-v3"
-    except Exception:
-        pass
+    TrackNet 路径不套用 AI_MAX_WIDTH：其内部统一缩放到 512×288 推理，但需按原分辨率
+    读入全部帧，内存风险由显式启用方承担；默认关闭后常规分析走低内存的 SimpleDetector。
+    """
+    if tracknet_enabled():
+        try:
+            from detector import track_ball_tracknet  # 可选升级，见 ai/README.md
+
+            points = track_ball_tracknet(video_path, progress_cb)
+            if points:
+                return points, "tracknet-v3"
+            print("[warn] TrackNet 启用失败，回退 SimpleDetector: 未检测到有效球体轨迹")
+        except Exception as e:  # noqa: BLE001 权重缺失/推理异常都回退，任务不失败
+            print(f"[warn] TrackNet 启用失败，回退 SimpleDetector: {e}")
     return track_ball_simple(video_path, progress_cb), "simple-cv"
 
 
@@ -243,6 +302,7 @@ def analyze_video(video_path: str, media_dir: Path, task_id: str, progress_cb=No
             "hitTimes": [round(t, 2) for t in hit_times],
             "clip": None,
         })
+    clips_available = True
     try:
         from clips import cut_clips_and_highlight
 
@@ -250,13 +310,20 @@ def analyze_video(video_path: str, media_dir: Path, task_id: str, progress_cb=No
         cut_clips_and_highlight(
             video_path, task_media, rally_out, progress_cb=lambda r: report("clips", 72 + r * 24)
         )
-    except RuntimeError:
-        pass  # ffmpeg 不可用：输出纯统计结果
+    except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+        # ffmpeg 不可用 / 剪辑子进程失败 / 文件系统写入失败：降级为纯统计结果，任务不失败
+        clips_available = False
+        print(f"[clips] ffmpeg 剪辑不可用，已降级为纯统计结果: {exc}")
+
+    # 一个片段都没产出（如无回合或 ffmpeg 中途失败）时同样标记 clipsAvailable=false
+    if not any(r.get("clip") for r in rally_out):
+        clips_available = False
 
     longest = max(rally_out, key=lambda r: r["durationSec"], default=None)
     total_play = round(sum(r["durationSec"] for r in rally_out), 2)
     result = {
         "detector": detector,
+        "clipsAvailable": clips_available,
         "durationSec": probe["durationSec"],
         "fps": probe["fps"],
         "frames": probe["frames"],
@@ -271,6 +338,10 @@ def analyze_video(video_path: str, media_dir: Path, task_id: str, progress_cb=No
         "highlight": f"/api/media/{task_id}/highlight.mp4" if (task_media / "highlight.mp4").exists() else None,
     }
 
-    (task_media / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    # result.json 原子替换：避免标定/回调方读到写了一半的 JSON
+    result_path = task_media / "result.json"
+    tmp_path = task_media / "result.json.tmp"
+    tmp_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp_path, result_path)
     report("done", 100)
     return result

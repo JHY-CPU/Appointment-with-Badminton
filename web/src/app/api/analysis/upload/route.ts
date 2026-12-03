@@ -4,18 +4,29 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { rateLimit } from '@/lib/ratelimit';
 import { MEDIA_DIR, dispatchTask } from '@/lib/ai';
 
 const MAX_SIZE = 200 * 1024 * 1024; // 200MB
+// multipart 边界与表单字段占用余量
+const MAX_BODY_SIZE = MAX_SIZE + 1024 * 1024;
 const ALLOWED_EXT = ['.mp4', '.mov', '.m4v', '.avi'];
 
 /** 上传打球视频并创建分析任务 */
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
+
+  // 上传/分析是重资源操作：每用户 10 分钟内最多 5 次
+  if (!rateLimit(`analysis:upload:${user.id}`, 5, 10 * 60 * 1000)) {
+    return fail('上传过于频繁，请稍后再试', 429);
+  }
+
+  const tooLarge = rejectLargeBody(req, MAX_BODY_SIZE);
+  if (tooLarge) return tooLarge;
 
   let form: FormData;
   try {

@@ -1,9 +1,10 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { bookableDates } from '@/lib/booking';
 import { MEETUP_SKILL_LEVELS, meetupEnded } from '@/lib/meetup';
+import { rateLimit } from '@/lib/ratelimit';
 
 /** 约球列表（含参加人数，按时间正序） */
 export async function GET(req: NextRequest) {
@@ -47,6 +48,13 @@ export async function GET(req: NextRequest) {
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
+
+  // 每用户每分钟最多发 5 场约球，防刷屏
+  if (!rateLimit(`meetup:create:${user.id}`, 5, 60 * 1000)) {
+    return fail('发起约球过于频繁，请稍后再试', 429);
+  }
+  const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
+  if (tooLarge) return tooLarge;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 

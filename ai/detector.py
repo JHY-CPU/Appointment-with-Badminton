@@ -1,7 +1,8 @@
 """
 TrackNetV3 适配器（可选精准追踪升级）
 
-依赖（均缺失时由 pipeline 自动回退 SimpleDetector）：
+依赖（默认不启用；仅当 AI_DETECTOR=tracknet 或 AI_ENABLE_TRACKNET=true 时才尝试载入，
+缺失/推理失败由 pipeline 打印 `[warn] TrackNet 启用失败，回退 SimpleDetector: ...` 并回退）：
 1. 官方实现：ai/vendor/TrackNetV3
    git clone --depth 1 https://github.com/qaz812345/TrackNetV3 vendor/TrackNetV3
    （GitHub 直连不稳定时可用镜像：https://gh-proxy.com/https://github.com/...）
@@ -13,6 +14,9 @@ TrackNetV3 适配器（可选精准追踪升级）
 推理流程（与官方 predict.py 的 non-overlap 模式一致）：
 视频帧 → 官方 Dataset（resize 512×288 + 序列堆叠）→ TrackNet → 每帧热图
 → 阈值化 → 最大连通域中心 → 缩回原图坐标。
+
+注：本适配器按原分辨率读入全部帧（`AI_MAX_WIDTH` 只作用于 SimpleDetector），
+启用前请确认内存/显存充足。
 """
 
 import sys

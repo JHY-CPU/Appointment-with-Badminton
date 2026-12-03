@@ -2,6 +2,8 @@
 # - torch 按 CUDA 需求安装：GPU 版 pip install torch（默认 CUDA）；CPU 版加 --index-url https://download.pytorch.org/whl/cpu
 # - mediapipe 固定 0.10.x（legacy solutions API）
 # - TrackNetV3 精准追踪另需：vendor/TrackNetV3 官方仓库 + models/tracknetv3.pth 权重（见 README）
+# - TrackNetV3 可选依赖 pandas / tqdm：仅官方训练/评估脚本用到，本服务推理链路不需要，不强制安装
+# - 不引入 python-dotenv：ai/.env 由 main.py 内置的零依赖解析器加载（已存在的环境变量优先）
 mediapipe==0.10.14
 parse>=1.19
 torch>=2.0

@@ -1,7 +1,8 @@
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { calibrateTask } from '@/lib/ai';
+import { rateLimit } from '@/lib/ratelimit';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -10,6 +11,13 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
+
+  // 标定会触发一次较重的洞察重算：每用户每分钟最多 10 次
+  if (!rateLimit(`analysis:calibrate:${user.id}`, 10, 60 * 1000)) {
+    return fail('标定操作过于频繁，请稍后再试', 429);
+  }
+  const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
+  if (tooLarge) return tooLarge;
 
   const task = await db.analysisTask.findUnique({ where: { id } });
   if (!task) return fail('任务不存在', 404);

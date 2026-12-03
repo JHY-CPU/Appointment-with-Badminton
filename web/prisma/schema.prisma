@@ -7,16 +7,18 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// 用户：学号/邮箱 + 密码自注册。首个注册用户自动成为 ADMIN。
+// 用户：学号/邮箱 + 密码自注册。管理员由 seed 按 ADMIN_EMAIL 初始化（注册一律为 USER）。
 model User {
-  id           String   @id @default(cuid())
-  studentId    String?  @unique // 学号（可选）
-  email        String   @unique
-  passwordHash String
-  name         String
-  gender       String   @default("UNKNOWN") // MALE | FEMALE | UNKNOWN
-  role         String   @default("USER") // ADMIN | USER
-  createdAt    DateTime @default(now())
+  id             String   @id @default(cuid())
+  studentId      String?  @unique // 学号（可选）
+  email          String   @unique
+  passwordHash   String
+  /// 会话版本：改密/退出所有设备时 +1，旧 JWT 立即失效（配合 auth.ts 的 sv claim）
+  sessionVersion Int      @default(0)
+  name           String
+  gender         String   @default("UNKNOWN") // MALE | FEMALE | UNKNOWN
+  role           String   @default("USER") // ADMIN | USER
+  createdAt      DateTime @default(now())
 
   registrations Registration[]
   teamsAsP1     Team[]         @relation("TeamPlayer1")

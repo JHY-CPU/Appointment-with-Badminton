@@ -4,7 +4,7 @@ import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { isFriend } from '@/lib/social';
@@ -16,6 +16,8 @@ import { MEDIA_DIR } from '@/lib/ai';
 type Params = { params: Promise<{ userId: string }> };
 
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+// multipart 边界与表单字段占用余量
+const MAX_BODY_SIZE = MAX_SIZE + 1024 * 1024;
 const ALLOWED_EXT = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
 
 /** 发送图片消息（≤5MB，存入媒体目录，仅收发双方可见） */
@@ -28,6 +30,9 @@ export async function POST(req: Request, { params }: Params) {
   if (!rateLimit(`dmimg:${user.id}`, 10, 60000)) {
     return fail('图片发送过于频繁，请稍后再试', 429);
   }
+
+  const tooLarge = rejectLargeBody(req, MAX_BODY_SIZE);
+  if (tooLarge) return tooLarge;
 
   let form: FormData;
   try {

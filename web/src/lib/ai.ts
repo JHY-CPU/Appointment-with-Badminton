@@ -1,4 +1,5 @@
 // AI 分析服务对接：调度任务、健康检查、媒体目录
+import { timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
 import { db } from '@/lib/db';
 
@@ -93,9 +94,13 @@ export async function dispatchTask(taskId: string): Promise<DispatchResult> {
   }
 }
 
-/** 校验 AI 回调令牌 */
+/** 校验 AI 回调令牌（常量时间比较，避免时序侧信道；长度不等直接返回 false，不抛错） */
 export function verifyAiToken(token: string | null): boolean {
-  return Boolean(AI_TOKEN) && token === AI_TOKEN;
+  if (!AI_TOKEN || !token) return false;
+  const expected = Buffer.from(AI_TOKEN, 'utf8');
+  const actual = Buffer.from(token, 'utf8');
+  if (actual.length !== expected.length) return false;
+  return timingSafeEqual(actual, expected);
 }
 
 /** 三期洞察：转发场地标定请求（4 角点，图像像素坐标） */

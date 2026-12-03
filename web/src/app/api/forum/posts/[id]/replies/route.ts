@@ -1,7 +1,8 @@
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { notifyPostReplied } from '@/lib/notify';
+import { rateLimit } from '@/lib/ratelimit';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -10,6 +11,13 @@ export async function POST(req: Request, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
+
+  // 每用户每分钟最多 10 条回复，防刷屏
+  if (!rateLimit(`forum:reply:${user.id}`, 10, 60 * 1000)) {
+    return fail('回帖过于频繁，请稍后再试', 429);
+  }
+  const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
+  if (tooLarge) return tooLarge;
 
   const post = await db.post.findUnique({ where: { id } });
   if (!post) return fail('帖子不存在', 404);

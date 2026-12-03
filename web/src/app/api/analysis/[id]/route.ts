@@ -1,9 +1,12 @@
-import { ok, fail } from '@/lib/api';
+import { ok, fail, rejectLargeBody } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { verifyAiToken } from '@/lib/ai';
 
 type Params = { params: Promise<{ id: string }> };
+
+// AI 回调会带整份 result（回合列表等），放宽到 10MB
+const MAX_CALLBACK_BODY = 10 * 1024 * 1024;
 
 function parseResult(raw: string): unknown {
   try {
@@ -40,6 +43,9 @@ export async function GET(_req: Request, { params }: Params) {
 export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;
   if (!verifyAiToken(req.headers.get('x-ai-token'))) return fail('invalid token', 401);
+
+  const tooLarge = rejectLargeBody(req, MAX_CALLBACK_BODY);
+  if (tooLarge) return tooLarge;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const status = String(body.status ?? '');
