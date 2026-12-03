@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import LogoutButton from "@/components/logout-button";
 import NotificationBell from "@/components/notification-bell";
 import FriendsNavBadge from "@/components/friends-nav-badge";
+import MobileNav from "@/components/mobile-nav";
 
 export const metadata: Metadata = {
   title: { default: "羽你有约 — 校园羽毛球赛事平台", template: "%s · 羽你有约" },
@@ -34,7 +35,7 @@ export default async function RootLayout({
                 </span>
               </span>
             </Link>
-            <div className="flex items-center gap-3 text-sm font-semibold text-slate-400 lg:gap-4">
+            <div className="hidden items-center gap-3 text-sm font-semibold text-slate-400 lg:flex lg:gap-4">
               <Link href="/" className="transition-colors hover:text-volt">
                 赛事
               </Link>
@@ -60,7 +61,7 @@ export default async function RootLayout({
                 视频分析
               </Link>
             </div>
-            <div className="ml-auto flex items-center gap-3 text-sm">
+            <div className="ml-auto hidden items-center gap-3 text-sm lg:flex">
               {user ? (
                 <>
                   <Link
@@ -98,6 +99,11 @@ export default async function RootLayout({
                   </Link>
                 </>
               )}
+            </div>
+            <div className="ml-auto lg:hidden">
+              <MobileNav
+                user={user ? { id: user.id, name: user.name, role: user.role } : null}
+              />
             </div>
           </nav>
         </header>

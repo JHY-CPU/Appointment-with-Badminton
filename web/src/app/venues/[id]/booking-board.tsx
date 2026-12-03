@@ -308,9 +308,12 @@ export default function BookingBoard({
                       )?.count;
                       return (
                         <td key={h} className="p-0">
-                          <div
+                          <button
+                            type="button"
+                            onClick={() => clickCell(c, h)}
                             className={`${base} cursor-pointer bg-volt/15 text-volt hover:bg-volt/30`}
                             title={b?.note ? `${b.userName}：${b.note}` : b?.userName}
+                            aria-label={`${c} 号场 ${pad(h)}:00 已被 ${b?.userName ?? '他人'} 预约，点击加入候补队列`}
                           >
                             {b?.userName}
                             {!!waitCount && (
@@ -318,7 +321,7 @@ export default function BookingBoard({
                                 候补{waitCount}
                               </span>
                             )}
-                          </div>
+                          </button>
                         </td>
                       );
                     }
@@ -332,7 +335,13 @@ export default function BookingBoard({
                     if (state === 'selected') {
                       return (
                         <td key={h} className="p-0">
-                          <button className={`${base} bg-volt text-volt-ink hover:brightness-110`}>
+                          <button
+                            type="button"
+                            onClick={() => clickCell(c, h)}
+                            className={`${base} bg-volt text-volt-ink hover:brightness-110`}
+                            aria-label={`取消选择 ${c} 号场 ${pad(h)}:00`}
+                            title="点击取消选择"
+                          >
                             已选
                           </button>
                         </td>

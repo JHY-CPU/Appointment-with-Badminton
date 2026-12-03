@@ -195,8 +195,39 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
       {/* 本人专属区 */}
       {isSelf && (
         <>
+          <Link
+            href="/report"
+            className="clip-corner flex items-center justify-between gap-4 border border-volt/40 bg-volt/[0.06] px-5 py-4 transition-colors hover:border-volt"
+          >
+            <span>
+              <span className="block font-black text-white">📊 学期报告</span>
+              <span className="mt-0.5 block text-xs leading-5 text-slate-400">
+                完赛场次 / 胜率 / 球场时长 / 击球总数，一键生成可分享的报告海报
+              </span>
+            </span>
+            <span className="shrink-0 font-mono text-xs font-bold text-volt">查看 →</span>
+          </Link>
+
+          <Link
+            href="/account/password"
+            className="flex items-center justify-between gap-4 border border-edge bg-panel px-5 py-3.5 transition-colors hover:border-volt/60"
+          >
+            <span>
+              <span className="block font-black text-white">🔑 修改密码</span>
+              <span className="mt-0.5 block text-xs leading-5 text-slate-400">
+                校验原密码后设置新密码，建议使用 8 位以上的强口令
+              </span>
+            </span>
+            <span className="shrink-0 font-mono text-xs font-bold text-slate-400">Account →</span>
+          </Link>
+
           <section>
-            <h2 className="mb-3 font-black text-white">我的预约</h2>
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="font-black text-white">我的预约</h2>
+              <Link href="/bookings" className="font-mono text-xs text-flash hover:underline">
+                全部预约 →
+              </Link>
+            </div>
             {upcomingBookings.length === 0 ? (
               <Empty>
                 暂无预约 —— 去看看{' '}

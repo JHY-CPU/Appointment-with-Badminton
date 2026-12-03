@@ -70,12 +70,8 @@ export default async function NotificationsPage({
         <div className="space-y-1.5">
           {notifications.map((n) => {
             const meta = TYPE_META[n.type] ?? { icon: '📣', color: 'text-slate-300' };
-            const inner = (
-              <div
-                className={`flex items-start gap-3 border px-4 py-3 transition-colors ${
-                  n.read ? 'border-edge bg-panel' : 'border-volt/40 bg-volt/[0.06]'
-                } ${n.link ? 'hover:border-volt/60' : ''}`}
-              >
+            const content = (
+              <>
                 <span className="text-lg">{meta.icon}</span>
                 <div className="min-w-0 flex-1">
                   <p className={`text-sm font-bold ${meta.color}`}>{n.title}</p>
@@ -89,18 +85,28 @@ export default async function NotificationsPage({
                     })}
                   </p>
                 </div>
-                <span className="flex items-center gap-2">
+              </>
+            );
+            return (
+              <div
+                key={n.id}
+                className={`flex items-start gap-3 border px-4 py-3 transition-colors ${
+                  n.read ? 'border-edge bg-panel' : 'border-volt/40 bg-volt/[0.06]'
+                } ${n.link ? 'hover:border-volt/60' : ''}`}
+              >
+                {/* 主内容整行可跳转；删除按钮独立在操作区，避免 <a> 内嵌 <button> */}
+                {n.link ? (
+                  <Link href={n.link} className="flex min-w-0 flex-1 items-start gap-3">
+                    {content}
+                  </Link>
+                ) : (
+                  <div className="flex min-w-0 flex-1 items-start gap-3">{content}</div>
+                )}
+                <span className="flex shrink-0 items-center gap-2">
                   {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-heat" />}
                   <NotificationDelete id={n.id} />
                 </span>
               </div>
-            );
-            return n.link ? (
-              <Link key={n.id} href={n.link}>
-                {inner}
-              </Link>
-            ) : (
-              <div key={n.id}>{inner}</div>
             );
           })}
         </div>

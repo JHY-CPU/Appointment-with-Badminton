@@ -73,8 +73,8 @@ export default function RegisterPage() {
               <option value="FEMALE">女</option>
             </Select>
           </Field>
-          <Field label="密码" hint="至少 6 位">
-            <Input type="password" value={form.password} onChange={set('password')} required minLength={6} />
+          <Field label="密码" hint="至少 8 位">
+            <Input type="password" value={form.password} onChange={set('password')} required minLength={8} />
           </Field>
           <Field label="确认密码">
             <Input type="password" value={form.confirm} onChange={set('confirm')} required />
