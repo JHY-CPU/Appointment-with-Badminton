@@ -60,6 +60,16 @@ export interface GroupStandingsDTO {
   rows: (StandingRow & { teamName: string })[];
 }
 
+/** 赛事公告（置顶优先、最新在前） */
+export interface AnnouncementDTO {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  createdAt: string;
+  authorName: string;
+}
+
 export interface TournamentBundle {
   tournament: {
     id: string;
@@ -87,6 +97,7 @@ export interface TournamentBundle {
   groups: { id: string; name: string }[];
   matches: MatchDTO[];
   standings: GroupStandingsDTO[];
+  announcements: AnnouncementDTO[];
 }
 
 export const matchInclude = {
@@ -233,6 +244,11 @@ export async function loadTournamentBundle(
         include: matchInclude,
         orderBy: [{ round: 'asc' as const }, { matchIndex: 'asc' as const }],
       },
+      announcements: {
+        include: { author: { select: { name: true } } },
+        orderBy: [{ pinned: 'desc' as const }, { createdAt: 'desc' as const }],
+        take: 20,
+      },
     },
   });
   if (!t) return null;
@@ -268,6 +284,15 @@ export async function loadTournamentBundle(
     t.rulesId,
   );
 
+  const announcements: AnnouncementDTO[] = t.announcements.map((a) => ({
+    id: a.id,
+    title: a.title,
+    body: a.body,
+    pinned: a.pinned,
+    createdAt: a.createdAt.toISOString(),
+    authorName: a.author.name,
+  }));
+
   return {
     tournament: {
       id: t.id,
@@ -295,5 +320,6 @@ export async function loadTournamentBundle(
     groups: t.groups.map((g) => ({ id: g.id, name: g.name })),
     matches,
     standings,
+    announcements,
   };
 }

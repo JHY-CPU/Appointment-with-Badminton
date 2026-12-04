@@ -31,6 +31,7 @@ model User {
   meetupsHosted Meetup[]           @relation("MeetupHost")
   meetupJoins   MeetupParticipant[]
   notifications Notification[]
+  announcements Announcement[]
   waitlistEntries  WaitlistEntry[]
   recurringBookings RecurringBooking[]
   friendshipsRequested Friendship[] @relation("FriendshipRequester")
@@ -66,6 +67,7 @@ model Tournament {
   teams         Team[]
   matches       Match[]
   analysisTasks AnalysisTask[]
+  announcements Announcement[]
 }
 
 // 报名记录。双打时可填队友学号，配对成功后指向 Team；TEAM 团体赛用 side 分入代表队。
@@ -354,4 +356,20 @@ model DirectMessage {
 
   @@index([senderId, receiverId])
   @@index([receiverId, readAt])
+}
+
+/// 赛事公告：组织者群发赛程变更/集合通知
+model Announcement {
+  id           String     @id @default(cuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  authorId     String
+  author       User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  title        String
+  body         String
+  pinned       Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+
+  @@index([tournamentId, pinned, createdAt])
+  @@index([authorId])
 }

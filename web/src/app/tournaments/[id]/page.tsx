@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { loadTournamentBundle, type TournamentBundle } from '@/lib/tournament/dto';
@@ -23,6 +24,26 @@ import AnalysisSection from './analysis-section';
 import { getPosterData } from '@/lib/poster';
 
 export const dynamic = 'force-dynamic';
+
+/** 分享卡/搜索引擎元数据：赛事名 + 描述（无描述时用类型/赛制/场馆兜底） */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const t = await db.tournament.findUnique({
+    where: { id },
+    select: { name: true, description: true, type: true, format: true, venue: true },
+  });
+  if (!t) return { title: { absolute: '赛事不存在 · 羽你有约' } };
+  const title = `${t.name} · 羽你有约`;
+  const description =
+    t.description.trim() ||
+    `${TYPE_LABELS[t.type] ?? t.type}/${FORMAT_LABELS[t.format] ?? t.format} · ${t.venue || '待定'}`;
+  // 根 layout 设了 title.template（%s · 羽你有约），此处用 absolute 避免后缀重复
+  return { title: { absolute: title }, description, openGraph: { title, description } };
+}
 
 const TABS = [
   { key: 'overview', label: '概况', en: 'Info' },
@@ -156,6 +177,12 @@ export default async function TournamentDetailPage({
             <span className="live-dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-heat" />
             实时比分墙
           </Link>
+          <Link
+            href={`/share/tournament/${t.id}`}
+            className="clip-corner-sm border border-edge bg-white/[0.03] px-4 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+          >
+            🖼 分享卡
+          </Link>
           {hasDraw && (
             <Link
               href={`/tournaments/${id}/draw`}
@@ -167,6 +194,37 @@ export default async function TournamentDetailPage({
           {hasChampion && <PosterGenerator data={posterData} />}
         </div>
       </div>
+
+      {/* 赛事公告：置顶优先、最多展示 3 条 */}
+      {bundle.announcements.length > 0 && (
+        <Card className="border-l-2 border-l-amber-400/60">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="clip-corner-sm bg-amber-400 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.25em] text-black">
+              Notice
+            </span>
+            <h2 className="text-lg font-black text-white">赛事公告</h2>
+            {bundle.announcements.length > 3 && (
+              <span className="ml-auto font-mono text-xs text-slate-500">
+                共 {bundle.announcements.length} 条
+              </span>
+            )}
+          </div>
+          <div className="space-y-3">
+            {bundle.announcements.slice(0, 3).map((a) => (
+              <div key={a.id} className="border-l-2 border-edge pl-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {a.pinned && <Badge color="amber">📌 置顶</Badge>}
+                  <span className="font-bold text-white">{a.title}</span>
+                  <span className="ml-auto font-mono text-xs text-slate-500">
+                    {a.authorName} · {formatDateTime(a.createdAt)}
+                  </span>
+                </div>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-400">{a.body}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {/* Tab 导航 */}
       <div className="flex gap-6 border-b border-edge">

@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { api } from '@/lib/client';
 import type { TournamentBundle } from '@/lib/tournament/dto';
-import { REG_STATUS_LABELS, FORMAT_LABELS, TYPE_LABELS } from '@/lib/labels';
-import { Badge, Button, Card, Empty, Input, SectionHeader, Select } from '@/components/ui';
+import { REG_STATUS_LABELS, FORMAT_LABELS, TYPE_LABELS, formatDateTime } from '@/lib/labels';
+import { Badge, Button, Card, Empty, Field, Input, SectionHeader, Select, Textarea } from '@/components/ui';
 import TeamSection from './team-section';
 
 export default function ManageClient({ initial }: { initial: TournamentBundle }) {
@@ -16,6 +16,9 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
   const [seedDraft, setSeedDraft] = useState<Record<string, string>>({});
   const [pairA, setPairA] = useState('');
   const [pairB, setPairB] = useState('');
+  const [annTitle, setAnnTitle] = useState('');
+  const [annBody, setAnnBody] = useState('');
+  const [annPinned, setAnnPinned] = useState(false);
   const t = bundle.tournament;
 
   const refresh = async () => {
@@ -111,6 +114,25 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
       });
       setPairA('');
       setPairB('');
+      await refresh();
+    });
+
+  const publishAnnouncement = () =>
+    run(async () => {
+      await api(`/api/tournaments/${t.id}/announcements`, {
+        method: 'POST',
+        body: JSON.stringify({ title: annTitle.trim(), body: annBody.trim(), pinned: annPinned }),
+      });
+      setAnnTitle('');
+      setAnnBody('');
+      setAnnPinned(false);
+      await refresh();
+      setNotice(['✅ 公告已发布，已给有效报名者发送站内通知']);
+    });
+
+  const deleteAnnouncement = (announcementId: string) =>
+    run(async () => {
+      await api(`/api/tournaments/${t.id}/announcements/${announcementId}`, { method: 'DELETE' });
       await refresh();
     });
 
@@ -315,6 +337,84 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
           <p className="mt-3 font-mono text-xs text-slate-500">
             水平分用于蛇形分组排种子（分高者种子靠前），修改后失焦自动保存
           </p>
+        </Card>
+      </section>
+
+      {/* 赛事公告：发布后即时给有效报名者推送站内通知 */}
+      <section>
+        <SectionHeader
+          en="Notice"
+          zh="赛事公告"
+          right={
+            <span className="font-mono text-xs text-slate-500">{bundle.announcements.length} 条</span>
+          }
+        />
+        <Card>
+          <div className="space-y-3">
+            <Field label="公告标题" hint="1-60 字；发布后会给有效报名者推送站内通知">
+              <Input
+                value={annTitle}
+                maxLength={60}
+                placeholder="如：集合时间调整为 14:00"
+                onChange={(e) => setAnnTitle(e.target.value)}
+              />
+            </Field>
+            <Field label="公告正文" hint="1-1000 字">
+              <Textarea
+                rows={3}
+                maxLength={1000}
+                placeholder="写清楚变更内容、集合地点与联系人"
+                value={annBody}
+                onChange={(e) => setAnnBody(e.target.value)}
+              />
+            </Field>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="flex items-center gap-2 text-sm text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={annPinned}
+                  onChange={(e) => setAnnPinned(e.target.checked)}
+                  className="h-4 w-4 accent-volt"
+                />
+                置顶公告（详情页优先展示）
+              </label>
+              <Button className="ml-auto" onClick={publishAnnouncement} disabled={busy}>
+                {busy ? '发布中…' : '发布公告'}
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-2 border-t border-edge pt-4">
+            {bundle.announcements.length === 0 ? (
+              <Empty>还没有发布公告</Empty>
+            ) : (
+              bundle.announcements.map((a) => (
+                <div key={a.id} className="border border-edge bg-white/[0.02] px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {a.pinned && <Badge color="amber">📌 置顶</Badge>}
+                    <span className="font-bold text-white">{a.title}</span>
+                    <span className="ml-auto font-mono text-xs text-slate-500">
+                      {a.authorName} · {formatDateTime(a.createdAt)}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-slate-400">{a.body}</p>
+                  <div className="mt-2 flex justify-end">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="!text-heat hover:!bg-heat/10"
+                      disabled={busy}
+                      onClick={() => {
+                        if (confirm(`确定删除公告「${a.title}」吗？`)) void deleteAnnouncement(a.id);
+                      }}
+                    >
+                      删除
+                    </Button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </Card>
       </section>
 
