@@ -145,3 +145,8 @@ pip install -r requirements.txt
 py -3.11 -m uvicorn main:app --port 8100
 curl http://127.0.0.1:8100/healthz
 ```
+
+## 后续优化方向
+
+动作识别、球种分类、球员追踪、落点检测等进阶能力的现状短板、分阶段路线图、数据标注与评测方案、技术选型与代码改造清单，见
+[AI 球技分析优化建议](AI球技分析优化建议.md)。
