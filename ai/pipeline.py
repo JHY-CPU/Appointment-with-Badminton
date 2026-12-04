@@ -11,8 +11,10 @@ probe（ffprobe/CV 探测时长帧率）
   → track_ball（逐帧追踪球体，输出轨迹点序列）
   → detect_rallies（按轨迹断档切分回合）
   → count_hits（按球速峰值估算击球次数）
+  → shots/tactical（F17：击球类型启发式分类 + 战术板统计）
   → clips（ffmpeg 切出每回合片段 + 拼接集锦，无 ffmpeg 时自动跳过）
-  → result.json（统计 + 回合列表 + 媒体路径）
+  → annotate（F17：绘制轨迹/击球类型的 H.264 标注视频，失败自动降级）
+  → result.json（统计 + 回合列表 + 媒体路径 + 击球类型/战术板/标注视频）
 ```
 
 ## 追踪器
@@ -37,6 +39,10 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+
+# F17：击球类型识别（纯函数）与标注视频生成（cv2 绘制 + ffmpeg 转码）
+from annotate import annotate_video, annotated_video_enabled, ffmpeg_available
+from shots import SHOT_TYPES, build_tactical, classify_shots
 
 
 def _max_frame_width() -> int:
@@ -290,9 +296,11 @@ def analyze_video(video_path: str, media_dir: Path, task_id: str, progress_cb=No
     report("hits", 68)
     rally_out = []
     total_hits = 0
+    all_hit_times: list[float] = []  # F17：全局击球时刻（跨回合），用于类型识别/标注视频
     for i, r in enumerate(rallies, 1):
         hits, hit_times = count_hits(r["points"], probe["fps"])
         total_hits += hits
+        all_hit_times.extend(hit_times)
         rally_out.append({
             "index": i,
             "start": r["start"],
@@ -302,6 +310,16 @@ def analyze_video(video_path: str, media_dir: Path, task_id: str, progress_cb=No
             "hitTimes": [round(t, 2) for t in hit_times],
             "clip": None,
         })
+
+    # F17：击球类型识别 + 战术板统计（纯规则启发式；异常时降级为空结构，不影响基础统计）
+    try:
+        shots = classify_shots(points, all_hit_times, probe["width"], probe["height"])
+        tactical = build_tactical(shots["events"], probe["width"], probe["height"])
+    except Exception as exc:  # noqa: BLE001 分类失败只降级，任务仍应 DONE
+        print(f"[shots] 击球类型识别失败，已降级为空统计: {exc}")
+        shots = {"counts": {name: 0 for name in SHOT_TYPES}, "total": 0, "events": []}
+        tactical = build_tactical([], probe["width"], probe["height"])
+
     clips_available = True
     try:
         from clips import cut_clips_and_highlight
@@ -318,6 +336,34 @@ def analyze_video(video_path: str, media_dir: Path, task_id: str, progress_cb=No
     # 一个片段都没产出（如无回合或 ffmpeg 中途失败）时同样标记 clipsAvailable=false
     if not any(r.get("clip") for r in rally_out):
         clips_available = False
+
+    # F17：标注视频（轨迹渐隐折线 + 击球类型标签，H.264）。
+    # 放在剪辑之后：进度 96→99，不改变原有剪辑阶段进度；关闭/无 ffmpeg/失败时降级为
+    # annotatedVideo=null、annotatedAvailable=false，任务仍正常 DONE。
+    annotated_video: str | None = None
+    annotated_available = False
+    if annotated_video_enabled():
+        if not ffmpeg_available():
+            print("[annotate] ffmpeg 不可用，跳过标注视频生成")
+        else:
+            try:
+                report("annotate", 96)
+                if annotate_video(
+                    video_path,
+                    task_media / "annotated.mp4",
+                    points,
+                    all_hit_times,
+                    shots["events"],
+                    progress_cb=lambda r: report("annotate", 96 + r * 3),
+                ):
+                    annotated_video = "annotated.mp4"
+                    annotated_available = True
+            except Exception as exc:  # noqa: BLE001 标注视频任何异常都只降级，不影响任务 DONE
+                print(f"[annotate] 标注视频生成异常，已降级: {exc}")
+                annotated_video = None
+                annotated_available = False
+    else:
+        print("[annotate] AI_ENABLE_ANNOTATED_VIDEO 已关闭，跳过标注视频生成")
 
     longest = max(rally_out, key=lambda r: r["durationSec"], default=None)
     total_play = round(sum(r["durationSec"] for r in rally_out), 2)
@@ -336,6 +382,11 @@ def analyze_video(video_path: str, media_dir: Path, task_id: str, progress_cb=No
             {k: v for k, v in r.items() if k != "points"} for r in rally_out
         ],
         "highlight": f"/api/media/{task_id}/highlight.mp4" if (task_media / "highlight.mp4").exists() else None,
+        # F17 新增字段（全部可选，失败时降级；Web 端按 ai/README.md 契约消费）
+        "shots": shots,
+        "tactical": tactical,
+        "annotatedVideo": annotated_video,
+        "annotatedAvailable": annotated_available,
     }
 
     # result.json 原子替换：避免标定/回调方读到写了一半的 JSON
