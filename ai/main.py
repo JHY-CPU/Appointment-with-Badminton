@@ -58,7 +58,7 @@ TrackNetV3 改为显式启用，避免默认误加载 136MB 权重 + 全帧数�
 | --- | --- | --- |
 | `AI_MAX_VIDEO_SECONDS` | 600 | /analyze 视频时长上限（秒），超限返回 400 |
 | `AI_MAX_CONCURRENT_JOBS` | 1 | /analyze 与 /calibrate 全局并发上限（1-8），超限返回 429 |
-| `AI_MAX_WIDTH` | 1280 | 追踪时帧宽上限（320-3840），等比例缩小以降低内存；仅作用于 SimpleDetector |
+| `AI_MAX_WIDTH` | 1920 | 追踪时帧宽上限（320-3840），只对超宽视频等比例缩小（默认 4K 才触发）；仅作用于 SimpleDetector |
 
 `/healthz` 会返回 `activeJobs`、`maxConcurrentJobs`、`defaultDetector`、`maxVideoSeconds`
 便于 web 侧和运维观察当前配置。

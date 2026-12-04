@@ -80,9 +80,8 @@
 - 上传打球视频 → 自动追踪羽毛球 → 切分回合 → 统计击球次数/回合时长 → 生成每回合片段 + 精彩集锦
 - **关联赛事**：分析绑定到比赛后在赛事详情页公开展示，比分墙之外的第二种「看比赛」方式
 - **学期报告**：完赛场次 / 胜率 / 球场时长 / 击球总数，一键生成可分享的报告海报
-- **通知中心**：预约成功与提醒、审核结果、比赛即将上场、候补成功——重要事件不再错过
+- **通知中心**：预约成功与提醒、审核结果、比赛即将上场、候补成功、赛事公告——重要事件不再错过
 
-- 上传打球视频 → 自动追踪羽毛球 → 切分回合 → 统计击球次数/回合时长 → 生成每回合片段 + 精彩集锦
 - **三期洞察（场地标定后解锁）**：
   - 📍 **落点热图**：首帧上点击场地四角 → 单应性映射到标准球场坐标系 → 热图 + 近网/中场/底线分布
   - 👟 **步法覆盖 v2**：位置锁定追踪（人形过滤 + 位移上限 + 遮挡容忍）→ 九宫格覆盖率 + 移动距离 + 稳定性指标
@@ -91,8 +90,8 @@
   - 🎬 **标注视频**：生成带球轨迹与击球类型标签的 H.264 视频，可在分析页播放/下载
 - **可插拔追踪器**：
   - `SimpleDetector`（默认，开箱即用）：OpenCV 高亮小目标运动追踪，适合固定机位拍摄
-  - `TrackNetV3`（可选升级）：下载官方预训练权重后自动启用，精准追踪高速小球（见 [ai/README.md](ai/README.md)）
-- 任务队列 + 实时进度（上传 → 排队 → 分析中 → 完成），媒体流本地播放
+  - `TrackNetV3`（可选升级）：下载官方预训练权重并设置 `AI_DETECTOR=tracknet`（或 `AI_ENABLE_TRACKNET=true`）后启用，精准追踪高速小球（见 [ai/README.md](ai/README.md)）
+- 后台分析任务 + 实时进度（上传 → 排队 → 分析中 → 完成），单机默认并发 1 个任务、单视频时长上限 600 秒，媒体流本地播放
 - 视频仅存储在学校自己的服务器上
 
 ### 计分规则与世界羽联（BWF）保持一致
@@ -132,14 +131,19 @@ py -3.11 -m uvicorn main:app --port 8100
 - 演示流程：登录 → 组织者后台审核报名 → 生成赛程 → 开赛 → 记分台记分 → 比分墙看直播 → 场地预约 → 讨论区发帖 → 上传打球视频看分析
 
 ```bash
-npm test                      # 计分引擎与赛程算法单测（62 例）
-node scripts/smoke.mjs        # 赛事全流程端到端冒烟（26 例）
-node scripts/smoke2.mjs       # 淘汰赛链路端到端（16 例）
-node scripts/smoke3.mjs       # 场地预约 / 讨论区 / 积分榜 / AI 全链路（23 例，需 AI 服务在线）
+npm test                      # 计分/编排/积分榜/徽章/H2H/场馆统计等单元测试（12 文件 119 例）
+# 端到端 smoke：7 套共 145 个断言。注意：每套都必须在“全新 seed 的数据库”上运行，
+# smoke3 / smoke5 需要 AI 服务在线（README 下方第 2 步启动）。
+node scripts/smoke.mjs        # 赛事全流程（26 例）
+node scripts/smoke2.mjs       # 淘汰赛链路（16 例）
+node scripts/smoke3.mjs       # 场地预约 / 讨论区 / AI 全链路（24 例，需 AI 在线）
 node scripts/smoke4.mjs       # 约球 / 通知 / 个人主页 / 导出（19 例）
-node scripts/smoke5.mjs       # 三期洞察：标定 → 热图 / 步法 / 姿态（15 例，需 AI 服务在线）
+node scripts/smoke5.mjs       # 三期洞察：标定 → 热图 / 步法 / 姿态（15 例，需 AI 在线）
 node scripts/smoke6.mjs       # 候补递补 / 周期预约 / 视频绑定 / 学期报告 / 团体赛（23 例）
+node scripts/smoke7.mjs       # 好友 / 私聊 / 约球卡片分享（22 例）
 ```
+
+> 已有数据库升级（而非新装）请使用 `npx prisma migrate deploy`；新增/修改 schema 才用 `npx prisma migrate dev`。详见 [部署文档](docs/deployment.md)。
 
 ## 目录结构
 
@@ -152,15 +156,36 @@ web/                    # Next.js 业务主端
   src/lib/leaderboard.ts# 积分榜统计
   src/lib/notify.ts     # 站内通知（事件推送 + 读取扫描）
   src/lib/profile.ts    # 个人主页战绩
+  src/lib/achievements.ts / h2h.ts / venue-stats.ts  # 成就徽章 / 交手记录 / 场馆统计
   src/lib/export.ts     # Excel 成绩册 / 预约记录导出
   src/lib/ai.ts         # AI 服务对接（SSRF 防护：协议校验 + 主机允许列表）
-  src/app/              # 页面与 API
+  src/app/              # 页面与 API（含 /api/** route handlers）
+  scripts/              # 7 套端到端 smoke 脚本
+  prisma/               # schema、11 个迁移、seed
 ai/                     # 视频分析服务（FastAPI + OpenCV + MediaPipe + ffmpeg）
-  pipeline.py           # 追踪 → 回合切分 → 击球统计 → 轨迹持久化
+  pipeline.py           # 追踪 → 回合切分 → 击球统计 → 轨迹持久化 → 结果汇总
   insights.py           # 三期洞察：场地标定 → 热图 / 步法 / 姿态
   clips.py              # 回合片段与集锦剪辑
+  shots.py              # 击球类型识别 + 战术板统计（F17）
+  annotate.py           # 标注视频生成（H.264）
 ai/tests/               # 合成测试视频生成器（含模拟选手）
+docs/                   # 项目文档（见下方「文档」）
 ```
+
+## 文档
+
+| 文档 | 说明 |
+|---|---|
+| [部署指南](docs/deployment.md) | 本地/生产部署、环境变量、数据库迁移、Nginx/HTTPS、备份恢复、故障排查 |
+| [架构说明](docs/architecture.md) | 分层结构、认证授权、数据模型、迁移策略、AI 管线、性能与扩展 |
+| [API 参考](docs/api.md) | 统一响应格式、鉴权方式、按模块的完整接口清单 |
+| [管理员手册](docs/admin-guide.md) | 建赛/编排/记分/公告/场馆设置/周期审批/利用率看板 |
+| [用户手册](docs/user-guide.md) | 预约/约球/论坛/社交/个人主页/AI 视频分析 |
+| [web 开发指南](web/README.md) | 前端本地开发、环境变量、测试与 smoke 运行方式 |
+| [AI 服务文档](ai/README.md) | AI 引擎、TrackNet 接入、洞察与资源限制 |
+| [安全策略](SECURITY.md) · [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) | 社区与安全 |
+| [更新日志](CHANGELOG.md) | 版本与变更记录 |
+| [审查与修复报告归档](docs/reviews/README.md) | 三轮审查报告与修复进展（历史快照） |
 
 ## Roadmap
 
