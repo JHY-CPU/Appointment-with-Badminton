@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
 import { getCurrentUser } from '@/lib/auth';
-import { Card, Empty } from '@/components/ui';
+import { Empty } from '@/components/ui';
 import VenueSettingsForm from './venue-settings-form';
 import RecurringApproval from './recurring-approval';
 
@@ -35,19 +35,28 @@ export default async function VenueSettingsPage() {
         <div className="space-y-5">
           <RecurringApproval />
           {venues.map((v) => (
-            <VenueSettingsForm
-              key={v.id}
-              venue={{
-                id: v.id,
-                name: v.name,
-                location: v.location,
-                courtCount: v.courtCount,
-                openHour: v.openHour,
-                closeHour: v.closeHour,
-                maxHoursPerBooking: v.maxHoursPerBooking,
-                maxHoursPerUserPerDay: v.maxHoursPerUserPerDay,
-              }}
-            />
+            <div key={v.id} className="space-y-2">
+              <div className="flex items-center justify-end gap-2">
+                <Link
+                  href={`/venues/${v.id}/stats`}
+                  className="clip-corner-sm border border-edge bg-white/[0.03] px-3 py-1.5 text-xs font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+                >
+                  📊 场馆利用率看板
+                </Link>
+              </div>
+              <VenueSettingsForm
+                venue={{
+                  id: v.id,
+                  name: v.name,
+                  location: v.location,
+                  courtCount: v.courtCount,
+                  openHour: v.openHour,
+                  closeHour: v.closeHour,
+                  maxHoursPerBooking: v.maxHoursPerBooking,
+                  maxHoursPerUserPerDay: v.maxHoursPerUserPerDay,
+                }}
+              />
+            </div>
           ))}
         </div>
       )}

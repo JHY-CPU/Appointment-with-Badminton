@@ -3,7 +3,9 @@ import { notFound } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { getProfileData } from '@/lib/profile';
-import { Card, Empty } from '@/components/ui';
+import { computeAchievements } from '@/lib/achievements';
+import { computeH2H } from '@/lib/h2h';
+import { Badge, Card, Empty, SectionHeader } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +18,10 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
   const isAdmin = viewer?.role === 'ADMIN';
   // S3：学号仅本人和管理员可见
   const showStudentId = isSelf || isAdmin;
+
+  // F4 成就徽章 + F5 交手记录：公开可见，与个人主页现有公开策略一致
+  const [achievements, h2h] = await Promise.all([computeAchievements(id), computeH2H(id)]);
+  const earnedCodes = new Set(achievements.earnedCodes);
 
   // 参与中的约球
   const meetupJoins = await db.meetupParticipant.findMany({
@@ -103,6 +109,59 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
         </div>
       </Card>
 
+      {/* F4 成就徽章：全部徽章常驻展示，已获得高亮、未获得灰显并给出条件 */}
+      <Card>
+        <SectionHeader
+          en="Badges"
+          zh="成就徽章"
+          right={
+            <span className="font-mono text-xs text-slate-500">
+              {achievements.earnedCodes.length} / {achievements.all.length} 已点亮
+            </span>
+          }
+        />
+        <div className="grid gap-2 sm:grid-cols-2">
+          {achievements.all.map((badge) => {
+            const earned = earnedCodes.has(badge.code);
+            return (
+              <div
+                key={badge.code}
+                className={`flex items-start gap-3 border px-3 py-2.5 ${
+                  earned ? 'border-volt/40 bg-volt/[0.06]' : 'border-edge bg-black/20'
+                }`}
+              >
+                <span className={`text-2xl leading-none ${earned ? '' : 'opacity-30 grayscale'}`}>
+                  {badge.icon}
+                </span>
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className={`text-sm font-black ${earned ? 'text-white' : 'text-slate-500'}`}
+                    >
+                      {badge.name}
+                    </span>
+                    {earned ? (
+                      <Badge color="green">已获得</Badge>
+                    ) : (
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-slate-600">
+                        Locked
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className={`mt-0.5 block text-xs leading-5 ${
+                      earned ? 'text-slate-400' : 'text-slate-600'
+                    }`}
+                  >
+                    {earned ? badge.desc : `条件：${badge.condition}`}
+                  </span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
       {/* 比赛历史 */}
       <section>
         <h2 className="mb-3 font-black text-white">比赛历史</h2>
@@ -136,6 +195,49 @@ export default async function UserProfilePage({ params }: { params: Promise<{ id
                   </div>
                   <span className="shrink-0 font-mono text-xs text-slate-300">{h.score}</span>
                 </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* F5 交手记录：公开可见，按总交手场次排序，点击对手进主页 */}
+      <section>
+        <h2 className="mb-3 font-black text-white">
+          交手记录
+          <span className="ml-2 font-mono text-xs font-normal tracking-widest text-slate-500">
+            H2H · {h2h.length} 位对手
+          </span>
+        </h2>
+        {h2h.length === 0 ? (
+          <Empty>打完第一场比赛后这里会出现交手记录</Empty>
+        ) : (
+          <div className="space-y-1.5">
+            {h2h.map((row) => (
+              <Link
+                key={row.opponentId}
+                href={`/users/${row.opponentId}`}
+                className="flex items-center gap-3 border border-edge bg-panel px-4 py-2.5 text-sm transition-colors hover:border-volt/50"
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="font-bold text-white">{row.name}</span>
+                  {row.lastTeamName && (
+                    <span className="ml-2 text-xs text-slate-500">
+                      最近交手队伍：{row.lastTeamName}
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 font-mono text-sm font-black tabular-nums">
+                  <span className="text-volt">{row.wins}</span>
+                  <span className="px-1 text-slate-600">-</span>
+                  <span className="text-heat">{row.losses}</span>
+                  <span className="ml-1 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    W-L
+                  </span>
+                </span>
+                <span className="w-24 shrink-0 text-right font-mono text-xs text-slate-500">
+                  {new Date(row.lastPlayed).toLocaleDateString('zh-CN')}
+                </span>
               </Link>
             ))}
           </div>

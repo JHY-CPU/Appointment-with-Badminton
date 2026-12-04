@@ -42,19 +42,18 @@ export default async function VenuesPage() {
       />
       <div className="grid gap-4 md:grid-cols-2">
         {venues.map((v) => (
-          <Link
+          <div
             key={v.id}
-            href={`/venues/${v.id}`}
             className="clip-corner group relative border border-edge bg-panel p-6 transition-all hover:-translate-y-1 hover:border-volt/60 hover:shadow-[0_10px_36px_rgba(0,0,0,0.5)]"
           >
             <span className="absolute left-0 top-0 h-0.5 w-12 bg-volt" />
-            <div className="flex items-start justify-between">
-              <div>
+            <div className="flex items-start justify-between gap-3">
+              <Link href={`/venues/${v.id}`} className="min-w-0">
                 <h2 className="text-xl font-black text-white transition-colors group-hover:text-volt">
                   {v.name}
                 </h2>
                 <p className="mt-1 font-mono text-xs text-slate-500">📍 {v.location || '校内'}</p>
-              </div>
+              </Link>
               <div className="text-right">
                 <div className="text-3xl font-black tabular-nums text-volt">{v.courtCount}</div>
                 <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
@@ -62,15 +61,29 @@ export default async function VenuesPage() {
                 </div>
               </div>
             </div>
-            <div className="mt-5 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
               <span className="font-mono">
                 今日已约 <span className="font-bold text-slate-300">{v._count.bookings}</span> 场次
               </span>
-              <span className="font-bold text-flash transition-colors group-hover:text-volt">
-                进入预约看板 →
-              </span>
+              <div className="flex items-center gap-3">
+                {/* 利用率看板仅管理员可见，普通用户界面不变 */}
+                {isAdmin && (
+                  <Link
+                    href={`/venues/${v.id}/stats`}
+                    className="clip-corner-sm border border-edge px-2 py-0.5 font-bold text-slate-300 transition-colors hover:border-volt/70 hover:text-volt"
+                  >
+                    📊 利用率
+                  </Link>
+                )}
+                <Link
+                  href={`/venues/${v.id}`}
+                  className="font-bold text-flash transition-colors group-hover:text-volt"
+                >
+                  进入预约看板 →
+                </Link>
+              </div>
             </div>
-          </Link>
+          </div>
         ))}
       </div>
       {venues.length === 0 && (

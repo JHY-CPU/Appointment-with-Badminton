@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth';
 import { computeSemesterReport } from '@/lib/report';
+import { computeAchievements } from '@/lib/achievements';
 import { Card, Empty, SectionHeader } from '@/components/ui';
 import ReportPoster from './report-poster';
 
@@ -22,6 +23,10 @@ export default async function ReportPage() {
   const report = await computeSemesterReport(user.id);
   if (!report) return <Empty>用户不存在</Empty>;
 
+  // F4：成就徽章概览（实时计算，不落库，不影响下方报告布局）
+  const achievements = await computeAchievements(user.id);
+  const earnedBadges = achievements.all.filter((a) => achievements.earnedCodes.includes(a.code));
+
   const played = report.matches.played;
   const noData =
     played === 0 && report.bookings.count === 0 && report.meetups === 0 && report.analysis.count === 0;
@@ -39,6 +44,34 @@ export default async function ReportPage() {
           </p>
         </div>
         <ReportPoster report={report} />
+      </div>
+
+      {/* F4：成就徽章一行概览（徽章图标 + 已获得数量） */}
+      <div className="flex flex-wrap items-center gap-2 border border-edge bg-panel px-4 py-2.5">
+        <span className="text-[10px] font-black uppercase tracking-[0.25em] text-slate-500">
+          Badges
+        </span>
+        <span className="font-mono text-sm font-black text-volt">
+          {earnedBadges.length}/{achievements.all.length}
+        </span>
+        {earnedBadges.map((badge) => (
+          <span
+            key={badge.code}
+            title={`${badge.name} · ${badge.condition}`}
+            className="text-lg leading-none"
+          >
+            {badge.icon}
+          </span>
+        ))}
+        <span className="text-xs text-slate-500">
+          {earnedBadges.length > 0 ? '已获得徽章' : '还没有徽章——赢下第一场比赛就能点亮第一枚'}
+        </span>
+        <Link
+          href={`/users/${user.id}`}
+          className="ml-auto font-mono text-xs text-flash hover:underline"
+        >
+          徽章墙 →
+        </Link>
       </div>
 
       {noData ? (
