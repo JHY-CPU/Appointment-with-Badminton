@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import {
   computeLeaderboard,
   computeSinglesRanking,
@@ -16,6 +17,28 @@ const BOARDS = [
   { key: 'pairs', en: 'Doubles Pairs', zh: '双打组合榜', desc: '以「组合」为单位统计 2 对 2 的比赛——同样的两人搭档越多，组合积分越高' },
   { key: 'teams', en: 'Teams', zh: '团体榜', desc: '团体对抗赛中的代表队战绩（同队名跨赛事合并），参考世界羽联团体排名' },
 ] as const;
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ board?: string }>;
+}): Promise<Metadata> {
+  const { board: boardParam } = await searchParams;
+  const board = BOARDS.some((b) => b.key === boardParam) ? boardParam! : 'all';
+  const meta = BOARDS.find((b) => b.key === board)!;
+  const title = board === 'all' ? '积分榜 · 羽你有约' : `${meta.zh} · 积分榜 · 羽你有约`;
+  return {
+    title: { absolute: title },
+    description: `${meta.desc} —— 羽你有约校园羽毛球积分榜，看清每位球友的胜场、胜率与排名。`,
+    openGraph: {
+      type: 'website',
+      siteName: '羽你有约 · Campus Badminton',
+      locale: 'zh_CN',
+      title,
+      description: meta.desc,
+    },
+  };
+}
 
 const PODIUM_STYLES = [
   { medal: '🥇', color: 'text-volt', border: 'border-volt/60', bg: 'bg-volt/[0.08]' },
@@ -131,10 +154,19 @@ export default async function LeaderboardPage({
 
   return (
     <div className="space-y-8">
-      <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Leaderboard</p>
-        <h1 className="mt-1 text-2xl font-black text-white">积分榜</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{meta.desc}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Leaderboard</p>
+          <h1 className="mt-1 text-2xl font-black text-white">积分榜</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{meta.desc}</p>
+        </div>
+        <Link
+          href="/share/leaderboard"
+          className="clip-corner-sm border border-volt/50 bg-volt/10 px-4 py-2 text-xs font-bold text-volt transition-colors hover:bg-volt/20"
+          title="生成可分享的积分榜图片"
+        >
+          🖼 分享榜单
+        </Link>
       </div>
 
       {/* 榜单 tabs */}

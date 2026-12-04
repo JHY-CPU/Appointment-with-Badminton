@@ -7,10 +7,34 @@ import NotificationBell from "@/components/notification-bell";
 import FriendsNavBadge from "@/components/friends-nav-badge";
 import MobileNav from "@/components/mobile-nav";
 
+const SITE_DESCRIPTION =
+  "面向学校师生的开源羽毛球赛事平台：报名、编排、场地排期、扫码记分、实时比分墙、视频技战术分析。计分规则与世界羽联（BWF）保持一致。";
+
+const FALLBACK_BASE_URL = "http://127.0.0.1:3100";
+
+/** SEO 基底地址：来自 WEB_BASE_URL（部署域名），非法/缺失时回退本地开发地址 */
+function resolveMetadataBase(): URL {
+  const raw = process.env.WEB_BASE_URL?.trim() || FALLBACK_BASE_URL;
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL(FALLBACK_BASE_URL);
+  }
+}
+
 export const metadata: Metadata = {
+  metadataBase: resolveMetadataBase(),
   title: { default: "羽你有约 — 校园羽毛球赛事平台", template: "%s · 羽你有约" },
-  description:
-    "面向学校师生的开源羽毛球赛事平台：报名、编排、场地排期、扫码记分、实时比分墙、视频技战术分析。计分规则与世界羽联（BWF）保持一致。",
+  description: SITE_DESCRIPTION,
+  // 暂不配置 openGraph.images：仓库内没有中文字体资产，服务端 ImageResponse 渲染中文会缺字；
+  // 分享图改由客户端 Canvas 生成（components/share-card.tsx）后下载/转发。
+  openGraph: {
+    type: "website",
+    siteName: "羽你有约 · Campus Badminton",
+    locale: "zh_CN",
+    title: "羽你有约 — 校园羽毛球赛事平台",
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export default async function RootLayout({

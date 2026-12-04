@@ -44,6 +44,29 @@ interface PoseResult {
   avgElbowDeg?: number | null;
 }
 
+/** F17：击球类型统计（AI 服务新增字段，旧任务没有该字段） */
+interface ShotsResult {
+  counts: {
+    clear: number;
+    smash: number;
+    drop: number;
+    drive: number;
+    net: number;
+    unknown: number;
+  };
+  total: number;
+  events?: { t: number; type: string; speed: number; x: number; y: number }[];
+}
+
+/** F17：战术板（完成场地标定后生成，坐标已归一化到 0..1） */
+interface TacticalResult {
+  available: boolean;
+  byType?: Record<string, { count: number; avgX: number; avgY: number }>;
+  leftRight?: { leftPct: number; rightPct: number };
+  frontBack?: { frontPct: number; midPct: number; backPct: number };
+  note?: string;
+}
+
 interface AnalysisResult {
   detector: string;
   durationSec: number;
@@ -60,6 +83,14 @@ interface AnalysisResult {
   heatmap?: HeatmapResult;
   footwork?: FootworkResult;
   pose?: PoseResult;
+  /** F17：击球类型统计（AI 服务新增字段，旧任务没有） */
+  shots?: ShotsResult;
+  /** F17：战术板（场地标定后生成，归一化坐标 0..1） */
+  tactical?: TacticalResult;
+  /** F17：标注视频文件名（如 annotated.mp4），旧任务没有 */
+  annotatedVideo?: string | null;
+  /** F17：标注视频是否可用 */
+  annotatedAvailable?: boolean;
 }
 
 interface TaskView {
@@ -73,6 +104,174 @@ interface TaskView {
 }
 
 const CALIB_HINTS = ['① 场地左上角', '② 右上角', '③ 右下角', '④ 左下角'];
+
+/** 击球类型中文映射 + 条形图配色（Tailwind 类名必须是完整字面量） */
+const SHOT_TYPES = [
+  { key: 'clear', label: '高远', bar: 'bg-flash', dot: '#3cdcff' },
+  { key: 'smash', label: '杀球', bar: 'bg-heat', dot: '#ff4d5e' },
+  { key: 'drop', label: '吊球', bar: 'bg-volt', dot: '#d6ff3f' },
+  { key: 'drive', label: '平抽', bar: 'bg-amber-400', dot: '#fbbf24' },
+  { key: 'net', label: '网前', bar: 'bg-violet-400', dot: '#a78bfa' },
+  { key: 'unknown', label: '未识别', bar: 'bg-slate-500', dot: '#94a3b8' },
+] as const;
+
+function clampPct(value: number): number {
+  if (!Number.isFinite(value)) return 50;
+  return Math.round(Math.max(0, Math.min(100, value * 100)) * 10) / 10;
+}
+
+/** 占比条：标签 + 进度条 + 百分比 */
+function RatioBar({ label, pct, bar }: { label: string; pct: number; bar: string }) {
+  const value = Number.isFinite(pct) ? Math.max(0, Math.min(100, Math.round(pct))) : 0;
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-14 shrink-0 text-xs text-slate-400">{label}</span>
+      <div className="h-2 flex-1 overflow-hidden bg-white/10">
+        <div className={`h-full ${bar}`} style={{ width: `${value}%` }} />
+      </div>
+      <span className="w-10 shrink-0 text-right font-mono text-xs text-slate-300">{value}%</span>
+    </div>
+  );
+}
+
+/** F17：击球类型分布卡片（横向条形图） */
+function ShotTypeCard({ shots }: { shots: ShotsResult }) {
+  const total = Math.max(0, shots.total);
+  const eventCount = shots.events?.length ?? 0;
+  return (
+    <Card>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-black text-white">🎯 击球类型</h3>
+        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+          共 {total} 次击球
+        </span>
+      </div>
+      {total === 0 ? (
+        <p className="text-sm text-slate-500">未识别到击球——建议使用固定机位、光线充足的视频重试</p>
+      ) : (
+        <div className="space-y-2.5">
+          {SHOT_TYPES.map((shot) => {
+            const count = shots.counts[shot.key];
+            const pct = Math.round((count / total) * 100);
+            return (
+              <div key={shot.key} className="flex items-center gap-2.5">
+                <span className="w-14 shrink-0 text-xs font-bold text-slate-300">{shot.label}</span>
+                <div className="h-2.5 flex-1 overflow-hidden bg-white/10">
+                  <div className={`h-full ${shot.bar}`} style={{ width: `${pct}%` }} />
+                </div>
+                <span className="w-12 shrink-0 text-right font-mono text-xs text-slate-300">
+                  {count} 次
+                </span>
+                <span className="w-10 shrink-0 text-right font-mono text-[10px] text-slate-500">
+                  {pct}%
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {eventCount > 0 && (
+        <p className="mt-3 font-mono text-[10px] text-slate-600">
+          已记录 {eventCount} 个击球事件（含球速与落点坐标）
+        </p>
+      )}
+    </Card>
+  );
+}
+
+/** F17：战术板卡片（左右/前后占比 + 首帧击球平均位置叠加） */
+function TacticalCard({ tactical, mediaBase }: { tactical: TacticalResult; mediaBase: string }) {
+  if (!tactical.available) {
+    return (
+      <Card>
+        <h3 className="mb-1 font-black text-white">🧭 战术板</h3>
+        <p className="text-sm leading-6 text-slate-400">
+          完成场地标定/分析后可解锁左右半场、前后场占比与击球平均位置。
+        </p>
+      </Card>
+    );
+  }
+
+  const byType = tactical.byType ?? {};
+  const hasByType = Object.keys(byType).length > 0;
+
+  return (
+    <Card>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="font-black text-white">🧭 战术板</h3>
+        {tactical.note && (
+          <span className="font-mono text-[10px] text-slate-500">{tactical.note}</span>
+        )}
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        {tactical.leftRight && (
+          <div className="space-y-2">
+            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+              左右半场
+            </div>
+            <RatioBar label="左半场" pct={tactical.leftRight.leftPct} bar="bg-flash" />
+            <RatioBar label="右半场" pct={tactical.leftRight.rightPct} bar="bg-volt" />
+          </div>
+        )}
+        {tactical.frontBack && (
+          <div className="space-y-2">
+            <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+              前中后场
+            </div>
+            <RatioBar label="前场" pct={tactical.frontBack.frontPct} bar="bg-heat" />
+            <RatioBar label="中场" pct={tactical.frontBack.midPct} bar="bg-amber-400" />
+            <RatioBar label="后场" pct={tactical.frontBack.backPct} bar="bg-flash" />
+          </div>
+        )}
+      </div>
+
+      {hasByType && (
+        <div className="mt-5">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+              击球平均位置 · 首帧叠加
+            </span>
+            <span className="font-mono text-[10px] text-slate-600">圆点大小随击球次数</span>
+          </div>
+          <div className="relative overflow-hidden border border-edge">
+            <img
+              src={`${mediaBase}/first-frame.jpg`}
+              alt="击球平均位置（叠加在视频首帧上）"
+              className="w-full"
+            />
+            {Object.entries(byType).map(([type, pos]) => {
+              const meta = SHOT_TYPES.find((s) => s.key === type);
+              const size = Math.max(14, Math.min(30, 14 + pos.count));
+              return (
+                <span
+                  key={type}
+                  title={`${meta?.label ?? type} · ${pos.count} 次`}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-black/60"
+                  style={{
+                    left: `${clampPct(pos.avgX)}%`,
+                    top: `${clampPct(pos.avgY)}%`,
+                    width: size,
+                    height: size,
+                    backgroundColor: meta?.dot ?? '#94a3b8',
+                  }}
+                />
+              );
+            })}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {SHOT_TYPES.filter((s) => (byType[s.key]?.count ?? 0) > 0).map((s) => (
+              <span key={s.key} className="flex items-center gap-1.5 font-mono text-[10px] text-slate-400">
+                <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: s.dot }} />
+                {s.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export default function AnalysisView({ initial }: { initial: TaskView }) {
   const [task, setTask] = useState<TaskView>(initial);
@@ -153,6 +352,10 @@ export default function AnalysisView({ initial }: { initial: TaskView }) {
   const result = task.status === 'DONE' ? task.result : null;
   const hasInsights = Boolean(result?.heatmap?.available || result?.footwork?.available || result?.pose?.available);
   const mediaBase = `/api/media/${task.id}`;
+  // F17：AI 服务新增字段（旧任务没有，缺失时整块隐藏）
+  const shots = result?.shots ?? null;
+  const tactical = result?.tactical ?? null;
+  const annotatedVideo = result?.annotatedAvailable && result.annotatedVideo ? result.annotatedVideo : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -250,6 +453,33 @@ export default function AnalysisView({ initial }: { initial: TaskView }) {
             </section>
           )}
 
+          {/* F17：AI 标注视频（旧任务无该字段则隐藏） */}
+          {annotatedVideo && (
+            <section>
+              <h2 className="mb-3 font-black text-white">🎬 标注视频</h2>
+              <Card className="!p-3">
+                <video
+                  className="w-full"
+                  src={`${mediaBase}/${annotatedVideo}`}
+                  controls
+                  preload="metadata"
+                />
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
+                  <span className="font-mono text-[10px] text-slate-500">
+                    AI 已叠加击球轨迹与类型标注
+                  </span>
+                  <a
+                    href={`${mediaBase}/${annotatedVideo}`}
+                    download={annotatedVideo}
+                    className="clip-corner-sm border border-volt/50 bg-volt/10 px-3.5 py-1.5 text-xs font-bold text-volt transition-colors hover:bg-volt/20"
+                  >
+                    ⬇ 下载标注视频
+                  </a>
+                </div>
+              </Card>
+            </section>
+          )}
+
           {/* 三期洞察：热图 / 步法 / 姿态 */}
           {hasInsights && (
             <section className="space-y-4">
@@ -341,6 +571,12 @@ export default function AnalysisView({ initial }: { initial: TaskView }) {
                 </Card>
               )}
             </section>
+          )}
+
+          {/* F17：击球类型 / 战术板（AI 服务新字段；旧任务没有则整块隐藏） */}
+          {shots && <ShotTypeCard shots={shots} />}
+          {tactical && (tactical.available || hasInsights) && (
+            <TacticalCard tactical={tactical} mediaBase={mediaBase} />
           )}
 
           {/* 场地标定（三期洞察入口） */}
