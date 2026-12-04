@@ -130,7 +130,7 @@ def classify_shots(
     frame_w: int,
     frame_h: int,
 ) -> dict:
-    """对每次击球做类型分类，返回 result.shots 结构（契约见 ai/README.md）。
+    """对每次击球做类型分类，返回 result.shots 结构（契约见 docs/AI服务文档.md）。
 
     - points：追踪轨迹 [(t 秒, x 原始像素, y 原始像素), ...]（时间升序，函数内部会兜底排序）
     - hit_times：count_hits 给出的击球时刻（秒）

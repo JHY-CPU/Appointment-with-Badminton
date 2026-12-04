@@ -201,7 +201,7 @@ def track_ball(video_path: str, progress_cb=None) -> tuple[list[tuple[float, flo
     """
     if tracknet_enabled():
         try:
-            from detector import track_ball_tracknet  # 可选升级，见 ai/README.md
+            from detector import track_ball_tracknet  # 可选升级，见 docs/AI服务文档.md
 
             points = track_ball_tracknet(video_path, progress_cb)
             if points:
@@ -382,7 +382,7 @@ def analyze_video(video_path: str, media_dir: Path, task_id: str, progress_cb=No
             {k: v for k, v in r.items() if k != "points"} for r in rally_out
         ],
         "highlight": f"/api/media/{task_id}/highlight.mp4" if (task_media / "highlight.mp4").exists() else None,
-        # F17 新增字段（全部可选，失败时降级；Web 端按 ai/README.md 契约消费）
+        # F17 新增字段（全部可选，失败时降级；Web 端按 docs/AI服务文档.md 契约消费）
         "shots": shots,
         "tactical": tactical,
         "annotatedVideo": annotated_video,

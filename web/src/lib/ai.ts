@@ -69,7 +69,7 @@ export async function dispatchTask(taskId: string): Promise<DispatchResult> {
     return { dispatched: false, error: '任务不在可调度状态' };
   }
   if (!(await aiHealthz())) {
-    return { dispatched: false, error: 'AI 服务未启动（启动方式见 ai/README.md）' };
+    return { dispatched: false, error: 'AI 服务未启动（启动方式见 docs/AI服务文档.md）' };
   }
   try {
     const res = await fetch(resolveServiceUrl('/analyze'), {
@@ -111,7 +111,7 @@ export async function calibrateTask(
   const task = await db.analysisTask.findUnique({ where: { id: taskId } });
   if (!task || !task.filePath) return { dispatched: false, error: '任务不存在' };
   if (!(await aiHealthz())) {
-    return { dispatched: false, error: 'AI 服务未启动（启动方式见 ai/README.md）' };
+    return { dispatched: false, error: 'AI 服务未启动（启动方式见 docs/AI服务文档.md）' };
   }
   try {
     const res = await fetch(resolveServiceUrl('/calibrate'), {
