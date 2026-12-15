@@ -12,7 +12,7 @@ export default async function ChatPage({ params }: { params: Promise<{ userId: s
   const user = await getCurrentUser();
   if (!user) {
     return (
-      <p className="py-24 text-center text-sm text-slate-500">
+      <p className="py-24 text-center text-sm text-muted">
         <Link href="/login" className="font-bold text-volt hover:underline">
           登录
         </Link>
@@ -30,9 +30,9 @@ export default async function ChatPage({ params }: { params: Promise<{ userId: s
   if (!(await isFriend(user.id, userId))) {
     return (
       <div className="mx-auto max-w-md py-24 text-center">
-        <p className="mb-4 text-4xl">🔒</p>
-        <p className="mb-2 font-black text-white">仅好友之间可以私聊</p>
-        <p className="text-sm text-slate-500">
+        <p className="mb-4 text-4xl"></p>
+        <p className="mb-2 font-semibold text-content">仅好友之间可以私聊</p>
+        <p className="text-sm text-muted">
           先到
           <Link href="/friends" className="mx-1 font-bold text-volt hover:underline">
             好友页

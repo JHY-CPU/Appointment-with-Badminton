@@ -28,7 +28,7 @@ interface SearchRow {
 
 const REL_LABEL: Record<SearchRow['relation'], { label: string; color: string }> = {
   none: { label: '+ 加好友', color: 'bg-volt text-volt-ink' },
-  friends: { label: '已是好友', color: 'bg-white/10 text-slate-400' },
+  friends: { label: '已是好友', color: 'bg-surface-muted text-subtle' },
   pending_out: { label: '等待通过', color: 'bg-amber-400/15 text-amber-300' },
   pending_in: { label: '对方已申请', color: 'bg-flash/15 text-flash' },
 };
@@ -133,9 +133,8 @@ export default function FriendsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Friends & Chat</p>
-        <h1 className="mt-1 text-2xl font-black text-white">好友 · 私信</h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <h1 className="mt-1 text-2xl font-semibold text-content">好友 · 私信</h1>
+        <p className="mt-2 text-sm text-subtle">
           添加球友为好友后可以私聊、互发约球邀请。搜索姓名或学号即可找到同校球友。
         </p>
       </div>
@@ -147,10 +146,10 @@ export default function FriendsPage() {
           <div className="space-y-1.5">
             {requestsIn.map((r) => (
               <div key={r.id} className="flex flex-wrap items-center gap-3 border border-flash/40 bg-flash/[0.06] px-4 py-2.5 text-sm">
-                <span className="font-bold text-white">{r.name}</span>
-                <span className="font-mono text-[10px] text-slate-500">请求添加你为好友</span>
+                <span className="font-bold text-content">{r.name}</span>
+                <span className="font-numeric text-xs text-muted">请求添加你为好友</span>
                 {r.requestMessage && (
-                  <span className="truncate text-xs text-slate-300">附言：「{r.requestMessage}」</span>
+                  <span className="truncate text-xs text-subtle">附言：「{r.requestMessage}」</span>
                 )}
                 <span className="ml-auto flex gap-1.5">
                   <Button size="sm" onClick={() => respond(r.id, true)} disabled={busy}>
@@ -174,23 +173,23 @@ export default function FriendsPage() {
         ) : (
           <div className="space-y-1.5">
             {friends.map((f) => (
-              <div key={f.userId} className="flex items-center gap-3 border border-edge bg-panel px-4 py-2.5 text-sm">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-volt/20 font-black text-volt">
+              <div key={f.userId} className="flex flex-wrap items-center gap-3 rounded-lg border border-edge bg-panel px-4 py-2.5 text-sm">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-volt/20 font-semibold text-volt">
                   {f.name.slice(0, 1)}
                 </span>
-                <Link href={`/users/${f.userId}`} className="font-bold text-white hover:text-volt">
+                <Link href={`/users/${f.userId}`} className="font-bold text-content hover:text-volt">
                   {f.name}
                 </Link>
-                {f.studentId && <span className="font-mono text-[10px] text-slate-600">{f.studentId}</span>}
+                {f.studentId && <span className="font-numeric text-xs text-muted">{f.studentId}</span>}
                 <span className="ml-auto flex items-center gap-2">
                   {f.unread > 0 && (
-                    <span className="rounded-full bg-heat px-2 py-0.5 text-[10px] font-black text-white">
+                    <span className="rounded-full bg-heat px-2 py-0.5 text-xs font-semibold text-on-brand">
                       {f.unread}
                     </span>
                   )}
                   <Link
                     href={`/chat/${f.userId}`}
-                    className="clip-corner-sm bg-volt px-3.5 py-1.5 text-xs font-bold text-volt-ink transition-all hover:brightness-110"
+                    className="button-link bg-volt px-3.5 py-1.5 text-xs font-bold text-volt-ink transition-colors hover:brightness-110"
                   >
                     私聊
                   </Link>
@@ -236,14 +235,14 @@ export default function FriendsPage() {
             <div className="mt-4 space-y-1.5">
               {results.length === 0 && <Empty>没有找到匹配的球友</Empty>}
               {results.map((u) => (
-                <div key={u.id} className="flex items-center gap-3 border border-edge bg-black/20 px-4 py-2.5 text-sm">
-                  <span className="font-bold text-white">{u.name}</span>
-                  {u.studentId && <span className="font-mono text-[10px] text-slate-600">{u.studentId}</span>}
+                <div key={u.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-edge bg-surface-soft px-4 py-2.5 text-sm">
+                  <span className="font-bold text-content">{u.name}</span>
+                  {u.studentId && <span className="font-numeric text-xs text-muted">{u.studentId}</span>}
                   <span className="ml-auto">
                     <Button
                       size="sm"
                       variant={u.relation === 'none' ? 'primary' : 'ghost'}
-                      className={u.relation === 'none' ? '' : '!text-slate-400'}
+                      className={u.relation === 'none' ? '' : '!text-subtle'}
                       onClick={() => addFriend(u.id)}
                       disabled={busy || u.relation !== 'none'}
                     >
@@ -263,9 +262,9 @@ export default function FriendsPage() {
           <SectionHeader en="Sent" zh="我发出的申请" />
           <div className="space-y-1.5">
             {requestsOut.map((r) => (
-              <div key={r.id} className="flex items-center gap-3 border border-edge bg-panel px-4 py-2.5 text-sm">
-                <span className="font-bold text-white">{r.name}</span>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-amber-300">
+              <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-edge bg-panel px-4 py-2.5 text-sm">
+                <span className="font-bold text-content">{r.name}</span>
+                <span className="font-numeric text-xs text-amber-300">
                   等待对方处理
                 </span>
                 <span className="ml-auto">

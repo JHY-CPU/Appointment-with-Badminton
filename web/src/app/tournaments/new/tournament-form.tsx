@@ -53,9 +53,8 @@ export default function TournamentForm() {
 
   return (
     <div className="mx-auto max-w-2xl py-4">
-      <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">New Tournament</p>
-      <h1 className="mb-1 mt-1 text-2xl font-black text-white">创建赛事</h1>
-      <p className="mb-6 text-sm text-slate-500">创建后即可开放报名，随后一键生成分组与赛程。</p>
+      <h1 className="mb-1 mt-1 text-2xl font-semibold text-content">创建赛事</h1>
+      <p className="mb-6 text-sm text-muted">创建后即可开放报名，随后一键生成分组与赛程。</p>
       <Card className="p-6">
         <form onSubmit={submit} className="space-y-4">
           <Field label="赛事名称">

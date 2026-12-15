@@ -1,6 +1,6 @@
 // 场地预约服务：透明公开 + 双保险防冲突
 // 开放时段与预约上限为场馆级设置（Venue 表，管理员可调），此处仅为新建场馆的默认值。
-import type { Booking } from '@prisma/client';
+import type { Booking, Prisma, Venue, WaitlistEntry } from '@prisma/client';
 import { db } from '@/lib/db';
 import { notifyBookingSuccess, notify } from '@/lib/notify';
 
@@ -83,7 +83,8 @@ export function recurringDatesForWeekday(weekday: number, weeks: number): string
   return out;
 }
 
-function isFutureSlot(date: string, startHour: number): boolean {
+/** 该日期的这一小时是否还没开始（用于区分「即将到来」和「已结束」的时段） */
+export function isFutureSlot(date: string, startHour: number): boolean {
   const slot = new Date(`${date}T${pad(startHour)}:00:00`);
   return !Number.isNaN(slot.getTime()) && slot.getTime() > Date.now();
 }
@@ -167,15 +168,20 @@ export interface BookParams {
   note?: string;
 }
 
-/**
- * 预约场地（事务内重叠校验 + 唯一约束兜底，杜绝同时段双订；限额取场馆设置）。
- * opts.allowRecurringDates：周期预约审批生成时置 true，日期校验改用学期窗口
- * （recurringDateWindow）而非散客的 14 天窗口；其余校验完全一致。
- */
-export async function bookCourt(params: BookParams, opts: { allowRecurringDates?: boolean } = {}) {
-  const { userId, venueId, courtNo, date, startHour, hours } = params;
+interface BookOptions {
+  /** 周期预约审批生成时置 true：日期校验改用学期窗口（recurringDateWindow）而非散客的 14 天窗口 */
+  allowRecurringDates?: boolean;
+}
 
-  const venue = await db.venue.findUnique({ where: { id: venueId } });
+/** 预约前的规则校验（场馆、日期窗口、场地号、时段、单笔上限），通过后返回场馆 */
+async function validateBooking(
+  client: Prisma.TransactionClient,
+  params: BookParams,
+  opts: BookOptions,
+): Promise<Venue> {
+  const { venueId, courtNo, date, startHour, hours } = params;
+
+  const venue = await client.venue.findUnique({ where: { id: venueId } });
   if (!venue) throw new BookingError('场馆不存在');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BookingError('日期格式不正确');
   if (opts.allowRecurringDates) {
@@ -202,46 +208,68 @@ export async function bookCourt(params: BookParams, opts: { allowRecurringDates?
   }
   if (!isFutureSlot(date, startHour)) throw new BookingError('不能预约已过去的时段');
 
+  return venue;
+}
+
+/**
+ * 在事务内做重叠校验并写入预约（每日限额也在这里核对）。由调用方提供事务：
+ * bookCourt 用自己的事务；候补递补把它和「核对这条候补仍在排队」放进同一个事务。
+ */
+async function createBooking(
+  tx: Prisma.TransactionClient,
+  venue: Venue,
+  params: BookParams,
+): Promise<Booking> {
+  const { userId, venueId, courtNo, date, startHour, hours } = params;
+  const endHour = startHour + hours;
+  const overlap = await tx.booking.findFirst({
+    where: {
+      venueId,
+      courtNo,
+      date,
+      startHour: { lt: endHour },
+      endHour: { gt: startHour },
+    },
+  });
+  if (overlap) {
+    throw new BookingError(
+      `预约失败：${courtNo} 号场 ${pad(overlap.startHour)}:00-${pad(overlap.endHour)}:00 已被 ${overlap.userId === userId ? '你' : '其他同学'} 预约`,
+    );
+  }
+
+  const mine = await tx.booking.findMany({ where: { userId, date, venueId } });
+  const used = mine.reduce((s, b) => s + (b.endHour - b.startHour), 0);
+  if (used + hours > venue.maxHoursPerUserPerDay) {
+    throw new BookingError(
+      `每人每天在本馆最多预约 ${venue.maxHoursPerUserPerDay} 小时（你今天已约 ${used} 小时）`,
+    );
+  }
+
+  return tx.booking.create({
+    data: {
+      venueId,
+      courtNo,
+      date,
+      startHour,
+      endHour,
+      userId,
+      note: (params.note ?? '').slice(0, 50),
+    },
+  });
+}
+
+/**
+ * 预约场地（事务内重叠校验 + 唯一约束兜底，杜绝同时段双订；限额取场馆设置）。
+ */
+export async function bookCourt(params: BookParams, opts: BookOptions = {}): Promise<Booking> {
+  const { userId, courtNo, date, startHour, hours } = params;
+  const venue = await validateBooking(db, params, opts);
+
   // 数据库触发器兜底：多时段区间重叠时 Booking_no_overlap_* 会在 DB 层 ABORT，
   // 并发/多实例下事务内重叠查询可能同时通过，这里统一转换为面向用户的业务错误。
   let booking: Booking;
   try {
-    booking = await db.$transaction(async (tx) => {
-      const overlap = await tx.booking.findFirst({
-        where: {
-          venueId,
-          courtNo,
-          date,
-          startHour: { lt: endHour },
-          endHour: { gt: startHour },
-        },
-      });
-      if (overlap) {
-        throw new BookingError(
-          `预约失败：${courtNo} 号场 ${pad(overlap.startHour)}:00-${pad(overlap.endHour)}:00 已被 ${overlap.userId === userId ? '你' : '其他同学'} 预约`,
-        );
-      }
-
-      const mine = await tx.booking.findMany({ where: { userId, date, venueId } });
-      const used = mine.reduce((s, b) => s + (b.endHour - b.startHour), 0);
-      if (used + hours > venue.maxHoursPerUserPerDay) {
-        throw new BookingError(
-          `每人每天在本馆最多预约 ${venue.maxHoursPerUserPerDay} 小时（你今天已约 ${used} 小时）`,
-        );
-      }
-
-      return tx.booking.create({
-        data: {
-          venueId,
-          courtNo,
-          date,
-          startHour,
-          endHour,
-          userId,
-          note: (params.note ?? '').slice(0, 50),
-        },
-      });
-    });
+    booking = await db.$transaction((tx) => createBooking(tx, venue, params));
   } catch (err) {
     // 触发器/唯一约束命中的并发冲突 → 友好提示；其余错误（含事务内 BookingError）照旧抛出
     if (isBookingOverlapError(err)) {
@@ -258,7 +286,7 @@ export async function bookCourt(params: BookParams, opts: { allowRecurringDates?
     courtNo,
     date,
     startHour,
-    endHour,
+    endHour: startHour + hours,
   });
   return booking;
 }
@@ -271,24 +299,54 @@ export async function cancelBooking(bookingId: string, userId: string, isAdmin: 
   if (!isFutureSlot(booking.date, booking.startHour)) {
     throw new BookingError('该时段已开始或已过去，无法取消');
   }
-  await db.booking.delete({ where: { id: booking.id } });
+  // 条件删除：两次取消请求并发时只有第一次成功，第二次不会再触发一轮递补
+  const deleted = await db.booking.deleteMany({ where: { id: booking.id } });
+  if (deleted.count === 0) throw new BookingError('该预约已被取消，请刷新页面');
 
-  // 周期预约生成的时段被取消 → 通知管理员（联动追踪）
-  if (booking.note.includes('周期预约')) {
-    const admins = await db.user.findMany({ where: { role: 'ADMIN' }, select: { id: true } });
-    for (const a of admins) {
-      await notify({
-        userId: a.id,
-        type: 'RECURRING_REVIEWED',
-        title: '周期预约时段被取消',
-        body: `${booking.date} ${pad(booking.startHour)}:00-${pad(booking.endHour)}:00 的周期预约时段已被用户取消（${booking.note}）`,
-        link: '/venues',
-      });
-    }
-  }
+  await notifyRecurringSlotCancelled(booking);
 
-  // 候补递补：释放的时段按排队顺序自动为候补者预约
-  await processWaitlist(booking.venueId, booking.date);
+  // 候补递补：只处理与刚释放的时段重叠的候补
+  await processWaitlist(booking.venueId, booking.date, {
+    courtNo: booking.courtNo,
+    startHour: booking.startHour,
+    endHour: booking.endHour,
+  });
+}
+
+/**
+ * 周期预约生成的时段被取消 → 通知审批它的管理员（联动追踪）。
+ * 不按预约备注里是否含「周期预约」判断：备注是用户可填的，随便写四个字就会给全部管理员发通知。
+ * 按申请人/场馆/场地/星期/时段去对已批准的周期预约，没对上（散客预约）或历史数据没记审批人时不打扰管理员。
+ */
+async function notifyRecurringSlotCancelled(b: {
+  userId: string;
+  venueId: string;
+  courtNo: number;
+  date: string;
+  startHour: number;
+  endHour: number;
+}): Promise<void> {
+  const weekday = new Date(`${b.date}T12:00:00`).getDay();
+  const recurring = await db.recurringBooking.findFirst({
+    where: {
+      userId: b.userId,
+      venueId: b.venueId,
+      courtNo: b.courtNo,
+      weekday,
+      startHour: b.startHour,
+      endHour: b.endHour,
+      status: 'APPROVED',
+    },
+    select: { reviewedById: true },
+  });
+  if (!recurring?.reviewedById || recurring.reviewedById === b.userId) return;
+  await notify({
+    userId: recurring.reviewedById,
+    type: 'RECURRING_REVIEWED',
+    title: '周期预约时段被取消',
+    body: `${b.date} ${pad(b.startHour)}:00-${pad(b.endHour)}:00 的周期预约时段已被用户取消`,
+    link: '/venues',
+  });
 }
 
 // ---------- 候补队列 ----------
@@ -365,11 +423,20 @@ export async function cancelWaitlist(entryId: string, userId: string) {
   if (!entry) throw new BookingError('候补记录不存在');
   if (entry.userId !== userId) throw new BookingError('只能取消自己的候补');
   if (entry.status !== 'WAITING') throw new BookingError('该候补已处理');
-  await db.waitlistEntry.update({ where: { id: entryId }, data: { status: 'CANCELLED' } });
+  // 条件更新：读取之后如果刚好递补成功，不能把 FULFILLED 覆盖成 CANCELLED
+  // （否则用户以为取消了，实际却持有一张自动生成的预约）
+  const cancelled = await db.waitlistEntry.updateMany({
+    where: { id: entryId, status: 'WAITING' },
+    data: { status: 'CANCELLED' },
+  });
+  if (cancelled.count === 0) {
+    throw new BookingError('该候补已处理：可能已递补成功，请到「我的预约」中查看');
+  }
 }
 
 /** 我的候补 */
 export async function myWaitlist(userId: string) {
+  await expireStaleWaitlist({ userId });
   const rows = await db.waitlistEntry.findMany({
     where: { userId, status: 'WAITING' },
     include: { venue: { select: { name: true } } },
@@ -387,42 +454,109 @@ export async function myWaitlist(userId: string) {
 }
 
 /**
- * 候补递补：有人取消后按排队顺序尝试自动预约。
- * 每个候补尝试完整走一遍 bookCourt 校验（冲突/每日上限都会跳过），成功即通知。
+ * 时段已经开始却还没排到的候补作废，否则会一直留在「我的候补」里、也一直算进看板的候补人数。
+ * 可按用户 / 场馆 / 日期缩小范围。返回作废的条数。
  */
-export async function processWaitlist(venueId: string, date: string): Promise<void> {
+export async function expireStaleWaitlist(
+  scope: { userId?: string; venueId?: string; date?: string } = {},
+): Promise<number> {
+  const now = new Date();
+  const today = toDateStr(now);
+  const result = await db.waitlistEntry.updateMany({
+    where: {
+      status: 'WAITING',
+      ...scope,
+      OR: [{ date: { lt: today } }, { date: today, startHour: { lte: now.getHours() } }],
+    },
+    data: { status: 'EXPIRED' },
+  });
+  return result.count;
+}
+
+/**
+ * 候补递补：有人取消后按排队顺序尝试自动预约。
+ * 只看与「刚释放出的时段」重叠的候补——其余候补不会因为这次取消而变得可约，
+ * 以前却要挨个试到前 30 条（每条一次事务），排在后面的永远轮不到。
+ * 每个候补仍完整走一遍预约校验（冲突/每日上限都会跳过），成功即通知。
+ */
+export async function processWaitlist(
+  venueId: string,
+  date: string,
+  freed: { courtNo: number; startHour: number; endHour: number },
+): Promise<void> {
+  await expireStaleWaitlist({ venueId, date });
   const entries = await db.waitlistEntry.findMany({
-    where: { venueId, date, status: 'WAITING' },
+    where: {
+      venueId,
+      date,
+      status: 'WAITING',
+      courtNo: freed.courtNo,
+      startHour: { lt: freed.endHour },
+      endHour: { gt: freed.startHour },
+    },
     orderBy: { createdAt: 'asc' },
-    take: 30,
   });
   for (const entry of entries) {
+    let promoted: { booking: Booking; venue: Venue } | null;
     try {
-      const booking = await bookCourt({
-        userId: entry.userId,
-        venueId: entry.venueId,
-        courtNo: entry.courtNo,
-        date: entry.date,
-        startHour: entry.startHour,
-        hours: entry.endHour - entry.startHour,
-        note: '候补自动预约',
-      });
-      await db.waitlistEntry.update({
-        where: { id: entry.id },
-        data: { status: 'FULFILLED', fulfilledBookingId: booking.id },
-      });
-      await notify({
+      promoted = await promoteWaitlistEntry(entry);
+    } catch {
+      // 该候补者不满足（每日上限/时段冲突等）→ 尝试队列中的下一位
+      continue;
+    }
+    if (!promoted) continue;
+    const { booking, venue } = promoted;
+    await notifyBookingSuccess({
+      id: booking.id,
+      userId: entry.userId,
+      venueName: venue.name,
+      courtNo: entry.courtNo,
+      date: entry.date,
+      startHour: entry.startHour,
+      endHour: entry.endHour,
+    });
+    await notify({
         userId: entry.userId,
         type: 'WAITLIST_FULFILLED',
         title: '候补成功！场地已为你自动预约',
         body: `你候补的 ${entry.courtNo} 号场 ${entry.date} ${pad(entry.startHour)}:00-${pad(entry.endHour)}:00 已释放，系统已自动为你预约`,
         link: '/venues',
       });
-    } catch {
-      // 该候补者不满足（每日上限/时段冲突等）→ 尝试队列中的下一位
-      continue;
-    }
   }
+}
+
+/**
+ * 为一条候补生成预约。整段在一个事务里，且第一条语句就是写入（拿到 SQLite 写锁）：
+ * 拿到锁之后才核对这条候补是否仍在排队。取消预约的同时候补者可能正好点了「取消候补」，
+ * 那次取消只会排在本事务之前（这里读到已取消，不再递补）或之后（它读到已递补，取消失败并提示）。
+ * 返回 null 表示这条候补已不在排队；不符合预约条件时抛 BookingError。
+ */
+async function promoteWaitlistEntry(
+  entry: WaitlistEntry,
+): Promise<{ booking: Booking; venue: Venue } | null> {
+  return db.$transaction(async (tx) => {
+    // 不改变数据的写入，只为拿到写锁
+    await tx.waitlistEntry.updateMany({ where: { id: entry.id }, data: { id: entry.id } });
+    const current = await tx.waitlistEntry.findUnique({ where: { id: entry.id } });
+    if (!current || current.status !== 'WAITING') return null;
+
+    const params: BookParams = {
+      userId: entry.userId,
+      venueId: entry.venueId,
+      courtNo: entry.courtNo,
+      date: entry.date,
+      startHour: entry.startHour,
+      hours: entry.endHour - entry.startHour,
+      note: '候补自动预约',
+    };
+    const venue = await validateBooking(tx, params, {});
+    const booking = await createBooking(tx, venue, params);
+    await tx.waitlistEntry.update({
+      where: { id: entry.id },
+      data: { status: 'FULFILLED', fulfilledBookingId: booking.id },
+    });
+    return { booking, venue };
+  });
 }
 
 export interface WaitlistCountEntry {
@@ -461,6 +595,8 @@ export function clampWaitlistCounts(
 export async function waitlistCounts(venueId: string, date: string) {
   const venue = await db.venue.findUnique({ where: { id: venueId } });
   if (!venue) return [];
+  // 今天及以前的日期才可能有已过期的候补；未来日期不必多一次写操作
+  if (date <= todayStr()) await expireStaleWaitlist({ venueId, date });
   const entries = await db.waitlistEntry.findMany({
     where: { venueId, date, status: 'WAITING' },
   });

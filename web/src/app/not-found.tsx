@@ -4,29 +4,29 @@ import Link from 'next/link';
 export default function NotFound() {
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-5 py-24 text-center">
-      <p className="font-mono text-7xl font-black leading-none tracking-tighter text-volt">404</p>
+      <p className="font-numeric text-7xl font-semibold leading-none tracking-tighter text-volt">404</p>
       <div>
-        <h1 className="text-2xl font-black text-white">这个页面不存在</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-400">
+        <h1 className="text-2xl font-semibold text-content">这个页面不存在</h1>
+        <p className="mt-2 text-sm leading-6 text-subtle">
           链接可能已经失效，或内容已被删除。可以返回首页查看赛事列表，也可以去场地看板逛逛。
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-3">
         <Link
           href="/"
-          className="clip-corner bg-volt px-5 py-2.5 text-sm font-bold text-volt-ink transition-all hover:brightness-110"
+          className="clip-corner bg-volt px-5 py-2.5 text-sm font-bold text-volt-ink transition-colors hover:brightness-110"
         >
           ← 返回首页
         </Link>
         <Link
           href="/"
-          className="clip-corner border border-edge bg-white/[0.03] px-5 py-2.5 text-sm font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+          className="clip-corner border border-edge bg-surface-muted px-5 py-2.5 text-sm font-bold text-content transition-colors hover:border-volt/70 hover:text-volt"
         >
           赛事列表
         </Link>
         <Link
           href="/venues"
-          className="clip-corner border border-edge bg-white/[0.03] px-5 py-2.5 text-sm font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+          className="clip-corner border border-edge bg-surface-muted px-5 py-2.5 text-sm font-bold text-content transition-colors hover:border-volt/70 hover:text-volt"
         >
           场地看板
         </Link>

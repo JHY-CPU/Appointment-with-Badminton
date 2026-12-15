@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon } from './icons';
 import type {
   ButtonHTMLAttributes,
   InputHTMLAttributes,
@@ -20,26 +22,19 @@ export function Button({
   variant?: ButtonVariant;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const base =
-    'inline-flex items-center justify-center gap-1.5 font-bold tracking-wide transition-all disabled:cursor-not-allowed disabled:opacity-40 active:scale-[0.98]';
-  const sizes = {
-    sm: 'px-3 py-1.5 text-xs clip-corner-sm',
-    md: 'px-4 py-2 text-sm clip-corner',
-    lg: 'px-6 py-3 text-base clip-corner',
-  };
+  const sizes = { sm: 'ui-button-sm', md: '', lg: 'ui-button-lg' };
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-volt text-volt-ink hover:brightness-110 shadow-[0_0_18px_rgba(214,255,63,0.22)]',
-    flash: 'bg-flash text-black hover:brightness-110 shadow-[0_0_18px_rgba(60,220,255,0.22)]',
-    outline: 'border border-edge bg-white/[0.03] text-slate-200 hover:border-volt/70 hover:text-volt',
-    ghost: 'text-slate-400 hover:bg-white/5 hover:text-slate-200',
-    danger: 'bg-heat text-white hover:brightness-110',
-    warning: 'bg-amber-400 text-black hover:brightness-110',
+    primary: 'button-primary',
+    flash: 'bg-flash text-on-brand hover:bg-flash/90',
+    outline: 'button-secondary',
+    ghost: 'text-subtle hover:bg-surface-muted hover:text-volt',
+    danger: 'bg-heat text-on-brand hover:bg-heat/90',
+    warning: 'bg-amber-400/15 text-amber-300 hover:bg-amber-400/25',
   };
-  return <button className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} {...props} />;
+  return <button className={`ui-button ${sizes[size]} ${variants[variant]} ${className}`} {...props} />;
 }
 
-const fieldBase =
-  'w-full rounded-[4px] border border-edge bg-black/30 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-volt focus:outline-none focus:ring-1 focus:ring-volt/50 disabled:bg-white/5 disabled:text-slate-500';
+const fieldBase = 'ui-field';
 
 export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`${fieldBase} ${className}`} {...props} />;
@@ -56,21 +51,21 @@ export function Textarea({ className = '', ...props }: TextareaHTMLAttributes<HT
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-semibold text-slate-300">{label}</span>
+      <span className="field-label">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
+      {hint && <span className="field-hint">{hint}</span>}
     </label>
   );
 }
 
 export function Card({ className = '', children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={`clip-corner border border-edge bg-panel p-5 ${className}`}>{children}</div>
+    <div className={`ui-card ${className}`}>{children}</div>
   );
 }
 
 const badgeColors: Record<string, string> = {
-  gray: 'bg-white/10 text-slate-300',
+  gray: 'bg-surface-muted text-subtle',
   green: 'bg-volt/15 text-volt',
   amber: 'bg-amber-400/15 text-amber-300',
   blue: 'bg-flash/15 text-flash',
@@ -79,20 +74,16 @@ const badgeColors: Record<string, string> = {
 
 export function Badge({ color = 'gray', children }: { color?: keyof typeof badgeColors; children: ReactNode }) {
   return (
-    <span className={`inline-block rounded-sm px-2 py-0.5 text-xs font-semibold ${badgeColors[color]}`}>
+    <span className={`ui-badge ${badgeColors[color] ?? badgeColors.gray}`}>
       {children}
     </span>
   );
 }
 
-/** 双语栏目标题：斜切英文小标 + 中文大标 */
-export function SectionHeader({ en, zh, right }: { en: string; zh: string; right?: ReactNode }) {
+export function SectionHeader({ zh, right }: { en: string; zh: string; right?: ReactNode }) {
   return (
-    <div className="mb-4 flex items-center gap-3">
-      <span className="clip-corner-sm bg-volt px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.25em] text-volt-ink">
-        {en}
-      </span>
-      <h2 className="text-lg font-black text-white">{zh}</h2>
+    <div className="section-header">
+      <h2>{zh}</h2>
       {right && <div className="ml-auto">{right}</div>}
     </div>
   );
@@ -110,8 +101,11 @@ export function Modal({
   children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const titleId = useId();
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  // 按下时是否落在遮罩本身上（click 的目标可能是按下点与松开点的共同祖先）
+  const pressedOnBackdropRef = useRef(false);
   useEffect(() => {
     onCloseRef.current = onClose;
   });
@@ -122,6 +116,8 @@ export function Modal({
     lastFocusedRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const node = dialogRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     node?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -157,41 +153,49 @@ export function Modal({
     document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
       lastFocusedRef.current?.focus();
     };
   }, [open]);
 
   if (!open) return null;
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-      onClick={() => onCloseRef.current()}
+      className="modal-backdrop"
+      onPointerDown={(e) => {
+        pressedOnBackdropRef.current = e.target === e.currentTarget;
+      }}
+      onClick={() => {
+        // 只有按下和松开都落在遮罩上才关闭：在弹窗里拖选文字、松开时鼠标移到遮罩上，
+        // click 也会派发到遮罩，不能因此丢掉用户填了一半的内容
+        if (!pressedOnBackdropRef.current) return;
+        pressedOnBackdropRef.current = false;
+        onCloseRef.current();
+      }}
     >
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
         tabIndex={-1}
-        className="clip-corner w-full max-w-md border border-edge bg-panel p-5 shadow-2xl focus:outline-none"
+        className="modal-dialog focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-black text-white">{title}</h3>
-          <button onClick={onClose} className="text-slate-500 hover:text-volt" aria-label="关闭">
-            ✕
+        <div className="modal-heading">
+          <h3 id={titleId}>{title}</h3>
+          <button type="button" onClick={onClose} className="icon-button" aria-label="关闭弹窗">
+            <Icon name="close" size={18} />
           </button>
         </div>
         {children}
       </div>
-    </div>
+    </div>, document.body
   );
 }
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <p className="border border-dashed border-edge px-4 py-10 text-center text-sm text-slate-500">
-      {children}
-    </p>
+    <div className="empty-state"><Icon name="inbox" size={30} /><div>{children}</div></div>
   );
 }

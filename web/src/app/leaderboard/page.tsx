@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import {
-  computeLeaderboard,
+  getLeaderboard,
   computeSinglesRanking,
   computePairsRanking,
   computeTeamRanking,
   type RankingRow,
 } from '@/lib/leaderboard';
 import { Card, Empty, SectionHeader } from '@/components/ui';
+import { Icon } from '@/components/icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,8 @@ export async function generateMetadata({
   return {
     title: { absolute: title },
     description: `${meta.desc} —— 羽你有约校园羽毛球积分榜，看清每位球友的胜场、胜率与排名。`,
+    // 积分榜带用户昵称等个人信息，不进搜索引擎
+    robots: { index: false, follow: true },
     openGraph: {
       type: 'website',
       siteName: '羽你有约 · Campus Badminton',
@@ -40,30 +43,14 @@ export async function generateMetadata({
   };
 }
 
-const PODIUM_STYLES = [
-  { medal: '🥇', color: 'text-volt', border: 'border-volt/60', bg: 'bg-volt/[0.08]' },
-  { medal: '🥈', color: 'text-flash', border: 'border-flash/50', bg: 'bg-flash/[0.06]' },
-  { medal: '🥉', color: 'text-amber-300', border: 'border-amber-400/40', bg: 'bg-amber-400/[0.06]' },
-];
-
-function PodiumCard({ row, style, rank }: { row: RankingRow; style: (typeof PODIUM_STYLES)[number]; rank: number }) {
-  const names = row.linkUserIds.length > 1 ? row.name : (
-    <Link href={`/users/${row.linkUserIds[0]}`} className="hover:text-volt">{row.name}</Link>
-  );
-  return (
-    <div className={`clip-corner border ${style.border} ${style.bg} p-5 text-center transition-transform hover:-translate-y-1`}>
-      <div className="text-3xl">{style.medal}</div>
-      <div className={`mt-2 font-mono text-4xl font-black tabular-nums ${style.color}`}>{row.wins}</div>
-      <div className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">Wins</div>
-      <div className="mt-3 text-lg font-black text-white">{names}</div>
-      <div className="mt-1 font-mono text-xs text-slate-500">
-        {row.played} 战 · 胜率 {row.winRate}%
-      </div>
-      <div className="mt-1 font-mono text-[10px] uppercase tracking-widest text-slate-600">
-        Rank #{rank}
-      </div>
-    </div>
-  );
+function PodiumCard({ row, rank }: { row: RankingRow; rank: number }) {
+  const names = row.linkUserIds.length === 1 ? <Link href={`/users/${row.linkUserIds[0]}`} className="hover:underline">{row.name}</Link> : row.name;
+  return <div className={`rank-feature rank-feature-${rank}`}>
+    <div className="flex items-center justify-between"><span className="rank-position">{rank.toString().padStart(2, '0')}</span><Icon name="trophy" size={25} /></div>
+    <h2 className="mt-6 break-words text-xl font-semibold">{names}</h2>
+    <div className="mt-2 flex items-baseline gap-2"><strong className="font-numeric text-3xl font-semibold">{row.wins}</strong><span className="text-sm">胜场</span></div>
+    <p className="mt-4 border-t border-current/15 pt-4 text-xs">{row.played} 场比赛<span className="mx-3">·</span>胜率 {row.winRate}%</p>
+  </div>;
 }
 
 function RankTable({ rows, board, startRank }: { rows: RankingRow[]; board: string; startRank: number }) {
@@ -72,7 +59,7 @@ function RankTable({ rows, board, startRank }: { rows: RankingRow[]; board: stri
       <div className="overflow-x-auto">
         <table className="w-full min-w-[560px] text-sm">
           <thead>
-            <tr className="border-b border-edge text-left text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+            <tr className="border-b border-edge text-left text-xs font-bold text-muted">
               <th className="py-3 pr-3 pl-5">#</th>
               <th className="py-3 pr-3">{board === 'pairs' ? '组合' : board === 'teams' ? '代表队' : '选手'}</th>
               <th className="py-3 pr-3">胜</th>
@@ -87,10 +74,10 @@ function RankTable({ rows, board, startRank }: { rows: RankingRow[]; board: stri
               const rank = startRank + i;
               const nameCell =
                 board === 'pairs' ? (
-                  <span className="font-bold text-white">
+                  <span className="font-bold text-content">
                     {row.name.split(' / ').map((n, j) => (
                       <span key={j}>
-                        {j > 0 && <span className="text-slate-500"> / </span>}
+                        {j > 0 && <span className="text-muted"> / </span>}
                         {row.linkUserIds[j] ? (
                           <Link href={`/users/${row.linkUserIds[j]}`} className="hover:text-volt">
                             {n}
@@ -102,25 +89,25 @@ function RankTable({ rows, board, startRank }: { rows: RankingRow[]; board: stri
                     ))}
                   </span>
                 ) : board === 'teams' ? (
-                  <span className="font-bold text-white">{row.name}</span>
+                  <span className="font-bold text-content">{row.name}</span>
                 ) : (
-                  <Link href={`/users/${row.linkUserIds[0]}`} className="font-bold text-white hover:text-volt">
+                  <Link href={`/users/${row.linkUserIds[0]}`} className="font-bold text-content hover:text-volt">
                     {row.name}
                   </Link>
                 );
               return (
                 <tr key={row.key} className="border-b border-edge/50">
-                  <td className="py-2.5 pr-3 pl-5 font-mono font-black text-slate-500">{rank}</td>
+                  <td className="py-2.5 pr-3 pl-5 font-numeric font-semibold text-muted">{rank}</td>
                   <td className="py-2.5 pr-3">{nameCell}</td>
-                  <td className="py-2.5 pr-3 font-mono font-bold text-volt">{row.wins}</td>
-                  <td className="py-2.5 pr-3 font-mono text-slate-400">{row.losses}</td>
-                  <td className="py-2.5 pr-3 font-mono text-slate-400">{row.played}</td>
+                  <td className="py-2.5 pr-3 font-numeric font-bold text-volt">{row.wins}</td>
+                  <td className="py-2.5 pr-3 font-numeric text-subtle">{row.losses}</td>
+                  <td className="py-2.5 pr-3 font-numeric text-subtle">{row.played}</td>
                   {board === 'all' && (
-                    <td className="py-2.5 pr-3 font-mono text-slate-400">
+                    <td className="py-2.5 pr-3 font-numeric text-subtle">
                       {row.gamesWon}-{row.gamesLost}
                     </td>
                   )}
-                  <td className="py-2.5 font-mono text-slate-400">{row.winRate}%</td>
+                  <td className="py-2.5 font-numeric text-subtle">{row.winRate}%</td>
                 </tr>
               );
             })}
@@ -146,7 +133,7 @@ export default async function LeaderboardPage({
         ? await computePairsRanking(50)
         : board === 'teams'
           ? await computeTeamRanking(50)
-          : await computeLeaderboard(50);
+          : await getLeaderboard(50);
 
   const meta = BOARDS.find((b) => b.key === board)!;
   const top3 = rows.slice(0, 3);
@@ -154,32 +141,28 @@ export default async function LeaderboardPage({
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="page-heading">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Leaderboard</p>
-          <h1 className="mt-1 text-2xl font-black text-white">积分榜</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{meta.desc}</p>
+          <h1 >校园积分榜</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-subtle">{meta.desc}</p>
         </div>
         <Link
           href="/share/leaderboard"
-          className="clip-corner-sm border border-volt/50 bg-volt/10 px-4 py-2 text-xs font-bold text-volt transition-colors hover:bg-volt/20"
+          className="button-link button-secondary"
           title="生成可分享的积分榜图片"
         >
-          🖼 分享榜单
+          <Icon name="file" size={16} />分享总榜
         </Link>
       </div>
 
       {/* 榜单 tabs */}
-      <div className="flex flex-wrap gap-2">
+      <div className="event-filter">
         {BOARDS.map((b) => (
           <Link
             key={b.key}
             href={`/leaderboard?board=${b.key}`}
-            className={`clip-corner-sm px-3.5 py-1.5 text-xs font-bold transition-all ${
-              b.key === board
-                ? 'bg-volt text-volt-ink'
-                : 'border border-edge bg-panel text-slate-400 hover:border-volt/50 hover:text-volt'
-            }`}
+            className={b.key === board ? 'is-active' : ''}
+            aria-current={b.key === board ? 'page' : undefined}
           >
             {b.zh}
           </Link>
@@ -190,9 +173,9 @@ export default async function LeaderboardPage({
         <Empty>还没有完赛数据——去组织一场比赛吧！</Empty>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-3 max-w-3xl">
+          <div className="grid gap-4 sm:grid-cols-3">
             {top3.map((row, i) => (
-              <PodiumCard key={row.key} row={row} style={PODIUM_STYLES[i]} rank={i + 1} />
+              <PodiumCard key={row.key} row={row} rank={i + 1} />
             ))}
           </div>
 
@@ -203,7 +186,7 @@ export default async function LeaderboardPage({
             </section>
           )}
           {rest.length === 0 && rows.length <= 3 && (
-            <p className="text-center font-mono text-xs text-slate-600">
+            <p className="text-center font-numeric text-xs text-muted">
               目前共 {rows.length} 位上榜
             </p>
           )}

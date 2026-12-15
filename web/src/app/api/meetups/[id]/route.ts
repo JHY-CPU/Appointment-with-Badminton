@@ -1,6 +1,8 @@
 import { ok, fail } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
+import { rateLimit } from '@/lib/ratelimit';
+import { notify } from '@/lib/notify';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -70,9 +72,27 @@ export async function DELETE(_req: Request, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
-  const meetup = await db.meetup.findUnique({ where: { id } });
+  if (!rateLimit(`meetup:delete:${user.id}`, 20, 60 * 1000)) {
+    return fail('操作过于频繁，请稍后再试', 429);
+  }
+  const meetup = await db.meetup.findUnique({
+    where: { id },
+    include: { participants: { select: { userId: true } } },
+  });
   if (!meetup) return fail('约球不存在', 404);
   if (meetup.hostId !== user.id && user.role !== 'ADMIN') return fail('只有发起人可以删除约球', 403);
   await db.meetup.delete({ where: { id } });
+
+  // 已经加入的人会发现自己的约球不见了：逐个通知（发起人自己除外）
+  for (const p of meetup.participants) {
+    if (p.userId === meetup.hostId) continue;
+    await notify({
+      userId: p.userId,
+      type: 'MEETUP_CANCELLED',
+      title: '约球已被取消',
+      body: `${meetup.date} ${pad(meetup.startHour)}:00 的约球已被发起人取消`,
+      link: '/meetups',
+    });
+  }
   return ok({ deleted: true });
 }

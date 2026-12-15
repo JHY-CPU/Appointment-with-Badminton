@@ -37,9 +37,8 @@ export default async function BookingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">My Bookings</p>
-        <h1 className="mt-1 text-2xl font-black text-white">我的预约</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+        <h1 className="mt-1 text-2xl font-semibold text-content">我的预约</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-subtle">
           集中查看你预约的场地时段与候补队列。想约新的时段就去
           <Link href="/venues" className="mx-1 font-bold text-volt hover:underline">
             场地看板
@@ -54,7 +53,7 @@ export default async function BookingsPage() {
           en="Upcoming"
           zh="即将到来"
           right={
-            <Link href="/venues" className="font-mono text-xs text-flash hover:underline">
+            <Link href="/venues" className="font-numeric text-xs text-flash hover:underline">
               去约场地 →
             </Link>
           }
@@ -75,16 +74,16 @@ export default async function BookingsPage() {
                   key={b.id}
                   className="flex flex-wrap items-center gap-3 border border-edge bg-panel px-4 py-3 text-sm"
                 >
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+                  <span className="font-numeric text-xs text-muted">
                     {b.date}
                   </span>
-                  <span className="font-bold text-white">{b.venueName}</span>
-                  <span className="text-slate-400">{b.courtNo} 号场</span>
-                  <span className="font-mono text-volt">
+                  <span className="font-bold text-content">{b.venueName}</span>
+                  <span className="text-subtle">{b.courtNo} 号场</span>
+                  <span className="font-numeric text-volt">
                     {pad(b.startHour)}:00-{pad(b.endHour)}:00
                   </span>
                   <Badge color={status.color}>{status.label}</Badge>
-                  {b.note && <span className="truncate text-xs text-slate-500">「{b.note}」</span>}
+                  {b.note && <span className="truncate text-xs text-muted">「{b.note}」</span>}
                   <span className="ml-auto">
                     <CancelBookingButton id={b.id} />
                   </span>
@@ -102,7 +101,7 @@ export default async function BookingsPage() {
           zh="历史预约"
           right={
             history.length > 0 ? (
-              <span className="font-mono text-xs text-slate-600">{history.length} 条</span>
+              <span className="font-numeric text-xs text-muted">{history.length} 条</span>
             ) : undefined
           }
         />
@@ -117,18 +116,18 @@ export default async function BookingsPage() {
                   key={b.id}
                   className="flex flex-wrap items-center gap-3 border border-edge bg-panel px-4 py-3 text-sm opacity-80"
                 >
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+                  <span className="font-numeric text-xs text-muted">
                     {b.date}
                   </span>
-                  <span className="font-bold text-slate-200">{b.venueName}</span>
-                  <span className="text-slate-400">{b.courtNo} 号场</span>
-                  <span className="font-mono text-slate-400">
+                  <span className="font-bold text-content">{b.venueName}</span>
+                  <span className="text-subtle">{b.courtNo} 号场</span>
+                  <span className="font-numeric text-subtle">
                     {pad(b.startHour)}:00-{pad(b.endHour)}:00
                   </span>
                   <Badge color={status.color}>{status.label}</Badge>
-                  {b.note && <span className="truncate text-xs text-slate-500">「{b.note}」</span>}
+                  {b.note && <span className="truncate text-xs text-muted">「{b.note}」</span>}
                   <span className="ml-auto">
-                    <Link href="/venues" className="font-mono text-[10px] text-slate-600 hover:text-volt">
+                    <Link href="/venues" className="font-numeric text-xs text-muted hover:text-volt">
                       再来一场 →
                     </Link>
                   </span>
@@ -146,7 +145,7 @@ export default async function BookingsPage() {
           zh="候补队列"
           right={
             waitlist.length > 0 ? (
-              <span className="font-mono text-xs text-slate-600">{waitlist.length} 个时段</span>
+              <span className="font-numeric text-xs text-muted">{waitlist.length} 个时段</span>
             ) : undefined
           }
         />
@@ -161,12 +160,12 @@ export default async function BookingsPage() {
                 key={w.id}
                 className="flex flex-wrap items-center gap-3 border border-flash/30 bg-flash/[0.04] px-4 py-3 text-sm"
               >
-                <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+                <span className="font-numeric text-xs text-muted">
                   {w.date}
                 </span>
-                <span className="font-bold text-white">{w.venueName}</span>
-                <span className="text-slate-400">{w.courtNo} 号场</span>
-                <span className="font-mono text-flash">
+                <span className="font-bold text-content">{w.venueName}</span>
+                <span className="text-subtle">{w.courtNo} 号场</span>
+                <span className="font-numeric text-flash">
                   {pad(w.startHour)}:00-{pad(w.endHour)}:00
                 </span>
                 <Badge color="blue">候补中</Badge>

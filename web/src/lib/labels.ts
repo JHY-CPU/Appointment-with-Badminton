@@ -14,7 +14,7 @@ export const STATUS_COLORS: Record<string, string> = {
   GROUPING: 'bg-amber-400/15 text-amber-300',
   SCHEDULED: 'bg-flash/15 text-flash',
   IN_PROGRESS: 'bg-heat/15 text-heat',
-  FINISHED: 'bg-white/10 text-slate-400',
+  FINISHED: 'bg-surface-muted text-subtle',
 };
 
 export const TYPE_LABELS: Record<string, string> = {

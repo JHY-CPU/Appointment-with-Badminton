@@ -142,6 +142,26 @@ export async function computeLeaderboard(limit = 50): Promise<RankingRow[]> {
   return rows.slice(0, limit);
 }
 
+/**
+ * 总榜缓存。computeLeaderboard 每次都要载入全部完赛场次并逐场回放比分，
+ * 而个人主页为了算一个人的排名把整张榜算一遍，太重。这里把结果缓存一段时间；
+ * 记分操作（见 lib/tournament/matchOps）会主动失效，刚打完的比赛不会延迟出现。
+ */
+const LEADERBOARD_TTL_MS = 60 * 1000;
+let cachedLeaderboard: { at: number; rows: RankingRow[] } | null = null;
+
+export function invalidateLeaderboard(): void {
+  cachedLeaderboard = null;
+}
+
+/** 带缓存的总榜（页面用）；computeLeaderboard 本身不缓存，保持可测 */
+export async function getLeaderboard(limit = 50): Promise<RankingRow[]> {
+  if (!cachedLeaderboard || Date.now() - cachedLeaderboard.at > LEADERBOARD_TTL_MS) {
+    cachedLeaderboard = { at: Date.now(), rows: await computeLeaderboard(Number.MAX_SAFE_INTEGER) };
+  }
+  return cachedLeaderboard.rows.slice(0, limit);
+}
+
 // ---------- 分榜共用 ----------
 
 interface MatchData {

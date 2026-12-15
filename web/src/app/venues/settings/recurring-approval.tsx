@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/client';
-import { Button, Card, Empty } from '@/components/ui';
+import { Button, Card } from '@/components/ui';
 
 interface PendingRow {
   id: string;
@@ -45,12 +45,17 @@ export default function RecurringApproval() {
     setBusy(true);
     setMsg('');
     try {
-      const r = await api<{ status: string; created?: number; skipped?: number }>(
+      // skipped 是 { date, reason } 数组：以前按数字插值，页面上显示成 [object Object]
+      const r = await api<{ status: string; created?: number; skipped?: { date: string; reason: string }[] }>(
         `/api/bookings/recurring/${id}/review`,
         { method: 'POST', body: JSON.stringify({ approve }) },
       );
       if (r.status === 'APPROVED') {
-        setMsg(`✓ 已批准：成功生成 ${r.created} 周预约${r.skipped ? `，跳过 ${r.skipped} 周（时段冲突或超出个人限额）` : ''}`);
+        setMsg(
+          `✓ 已批准：成功生成 ${r.created} 周预约${r.skipped?.length ? `，跳过 ${r.skipped.length} 周（${r.skipped.map((s) => `${s.date} ${s.reason}`).join('；')}）` : ''}`,
+        );
+      } else if (approve) {
+        setMsg('没有任何一周能生成预约（已过期或已被占用），该申请已按未通过处理');
       } else {
         setMsg('✓ 已拒绝该申请');
       }
@@ -67,18 +72,18 @@ export default function RecurringApproval() {
 
   return (
     <Card>
-      <h3 className="mb-3 font-black text-white">📅 周期预约审批（{rows.length} 待处理）</h3>
+      <h3 className="mb-3 font-semibold text-content">📅 周期预约审批（{rows.length} 待处理）</h3>
       {msg && <p className="mb-3 text-sm text-volt">{msg}</p>}
       <div className="space-y-2">
         {rows.map((r) => (
-          <div key={r.id} className="flex flex-wrap items-center gap-3 border border-edge bg-black/20 px-4 py-2.5 text-sm">
-            <span className="font-bold text-white">{r.userName}</span>
-            <span className="text-slate-300">{r.venueName} {r.courtNo} 号场</span>
-            <span className="font-mono text-flash">
+          <div key={r.id} className="flex flex-wrap items-center gap-3 border border-edge bg-surface-soft px-4 py-2.5 text-sm">
+            <span className="font-bold text-content">{r.userName}</span>
+            <span className="text-subtle">{r.venueName} {r.courtNo} 号场</span>
+            <span className="font-numeric text-flash">
               每周{WEEKDAYS[r.weekday]} {pad(r.startHour)}:00-{pad(r.endHour)}:00 × {r.weeks} 周
             </span>
-            <span className="font-mono text-[10px] text-slate-500">首场 {r.startDate}</span>
-            {r.note && <span className="truncate text-xs text-slate-500">「{r.note}」</span>}
+            <span className="font-numeric text-xs text-muted">首场 {r.startDate}</span>
+            {r.note && <span className="truncate text-xs text-muted">「{r.note}」</span>}
             <span className="ml-auto flex gap-1.5">
               <Button size="sm" onClick={() => review(r.id, true)} disabled={busy}>
                 批准

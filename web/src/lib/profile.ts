@@ -1,6 +1,6 @@
 // 个人主页：战绩 + 历史 + 参与记录
 import { db } from '@/lib/db';
-import { computeLeaderboard } from '@/lib/leaderboard';
+import { getLeaderboard } from '@/lib/leaderboard';
 import { getRules } from '@/lib/scoring/rules';
 import { parseScoreLog, replayMatch } from '@/lib/scoring/engine';
 
@@ -30,7 +30,8 @@ export async function getProfileData(userId: string) {
   if (!user) return null;
 
   // 积分榜排名
-  const leaderboard = await computeLeaderboard(500);
+  // 整张榜只算一次并缓存，不再每个个人主页都重算
+  const leaderboard = await getLeaderboard(Number.MAX_SAFE_INTEGER);
   const lbRow = leaderboard.find((r) => r.key === userId);
   const rank = lbRow ? leaderboard.indexOf(lbRow) + 1 : null;
   const stats: ProfileStats = {

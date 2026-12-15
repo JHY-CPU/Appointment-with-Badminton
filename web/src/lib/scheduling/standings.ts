@@ -1,5 +1,4 @@
-// 排名计算：胜场 → 净胜局 → 净胜分（平分时按种子序稳定排序）。
-// TODO: 后续可加同分组内交手关系（head-to-head）作为更严格的 tiebreak。
+// 排名计算：胜场 →（两队同分时）相互交手 → 净胜局 → 净胜分（仍相同按种子序稳定排序）。
 import type { CompletedGame } from '@/lib/scoring/engine';
 
 export interface StandingsInput {
@@ -25,6 +24,14 @@ export interface StandingRow {
   gamesLost: number;
   pointsFor: number;
   pointsAgainst: number;
+}
+
+/** 一场比赛的胜者：判负按 winnerTeamId，否则按赢下的局数（与下面的胜负累计口径一致） */
+function winnerOf(m: StandingsInput['matches'][number]): string | null {
+  const walkover = m.status === 'WALKOVER' || (m.games.length === 0 && !!m.winnerTeamId);
+  if (walkover) return m.winnerTeamId ?? null;
+  const homeGames = m.games.filter((g) => g.winner === 'home').length;
+  return homeGames > m.games.length - homeGames ? m.homeTeamId : m.awayTeamId;
 }
 
 export function computeStandings(input: StandingsInput): StandingRow[] {
@@ -86,9 +93,30 @@ export function computeStandings(input: StandingsInput): StandingRow[] {
 
   const seedIndex = new Map(input.teamIds.map((id, i) => [id, i]));
   const list = [...rows.values()];
+
+  // 两队胜场数相同、且只有这两队同为该胜场数时，相互交手的胜者排名靠前（BWF 循环赛规则）；
+  // 三队及以上同分（可能循环互胜）没有统一的交手结论，仍按净胜局、净胜分排序。
+  const teamsWithWins = new Map<number, number>();
+  for (const row of list) teamsWithWins.set(row.wins, (teamsWithWins.get(row.wins) ?? 0) + 1);
+  const beaten = new Map<string, Set<string>>(); // 胜者 → 它击败过的对手
+  for (const m of input.matches) {
+    const winnerId = winnerOf(m);
+    if (!winnerId) continue;
+    const loserId = winnerId === m.homeTeamId ? m.awayTeamId : m.homeTeamId;
+    if (!beaten.has(winnerId)) beaten.set(winnerId, new Set());
+    beaten.get(winnerId)?.add(loserId);
+  }
+  const headToHead = (a: StandingRow, b: StandingRow): number => {
+    if (a.wins !== b.wins || teamsWithWins.get(a.wins) !== 2) return 0;
+    if (beaten.get(a.teamId)?.has(b.teamId)) return -1;
+    if (beaten.get(b.teamId)?.has(a.teamId)) return 1;
+    return 0;
+  };
+
   list.sort(
     (a, b) =>
       b.wins - a.wins ||
+      headToHead(a, b) ||
       b.gamesWon - b.gamesLost - (a.gamesWon - a.gamesLost) ||
       b.pointsFor - b.pointsAgainst - (a.pointsFor - a.pointsAgainst) ||
       (seedIndex.get(a.teamId) ?? 0) - (seedIndex.get(b.teamId) ?? 0),

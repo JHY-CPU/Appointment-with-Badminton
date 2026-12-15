@@ -12,7 +12,7 @@ TrackNetV3 适配器（可选精准追踪升级）
 3. PyTorch：pip install torch（本机已装 2.7.1 + CUDA）
 
 推理流程（与官方 predict.py 的 non-overlap 模式一致）：
-视频帧 → 官方 Dataset（resize 512×288 + 序列堆叠）→ TrackNet → 每帧热图
+视频帧 → 官方 Dataset（resize 512×288 + 序列堆叠）→ TrackNet → 每帧热力图
 → 阈值化 → 最大连通域中心 → 缩回原图坐标。
 
 注：本适配器按原分辨率读入全部帧（`AI_MAX_WIDTH` 只作用于 SimpleDetector），
@@ -25,6 +25,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
+
+from annotate import frame_time_sec
 
 VENDOR_DIR = Path(__file__).resolve().parent / "vendor" / "TrackNetV3"
 WEIGHTS_PATH = Path(__file__).resolve().parent / "models" / "tracknetv3.pth"
@@ -50,7 +52,7 @@ def track_ball_tracknet(video_path: str, progress_cb=None):
             f"（HF 镜像：{WEIGHT_URL_HF}；官方 Google Drive：{WEIGHT_URL_GD}）"
         )
 
-    from model import TrackNet  # noqa: PLC0415 vendored
+    from model import TrackNet  # noqa: F401, PLC0415 vendored
     from dataset import Shuttlecock_Trajectory_Dataset  # noqa: PLC0415 vendored
     from utils.general import HEIGHT, WIDTH, get_model  # noqa: PLC0415 vendored
 
@@ -73,11 +75,16 @@ def track_ball_tracknet(video_path: str, progress_cb=None):
     w = cap.get(cv2.CAP_PROP_FRAME_WIDTH)
     h = cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
     frames = []
+    times: list[float] = []  # 每帧的真实时间戳（秒）：不定帧率视频不能按帧号 ÷ 平均帧率推算
+    last_t = -1.0
     while True:
         ret, f = cap.read()
         if not ret:
             break
         frames.append(f[:, :, ::-1])  # BGR → RGB
+        t = frame_time_sec(cap, len(frames) - 1, fps, last_t)
+        last_t = t
+        times.append(t)
     cap.release()
     total = len(frames)
     if total < seq_len:
@@ -118,7 +125,7 @@ def track_ball_tracknet(video_path: str, progress_cb=None):
                     rx, ry, rw, rh = max(rects, key=lambda r: r[2] * r[3])
                     cx = (rx + rw / 2) * w_scaler
                     cy = (ry + rh / 2) * h_scaler
-                    points[frame_idx] = (frame_idx / fps, cx, cy)
+                    points[frame_idx] = (times[frame_idx], cx, cy)
 
             done_samples += 1
             if progress_cb:

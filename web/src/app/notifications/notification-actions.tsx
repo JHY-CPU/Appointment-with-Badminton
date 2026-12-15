@@ -5,6 +5,11 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 import { Button } from '@/components/ui';
 
+/** 未读数变了：通知后顶栏铃铛立即刷新（router.refresh() 不会重置 layout 里客户端组件的状态） */
+function notifyNotificationsChanged() {
+  window.dispatchEvent(new Event('notifications-changed'));
+}
+
 /** 全部已读 + 单条删除（通知中心操作区） */
 export function NotificationActions({ hasUnread }: { hasUnread: boolean }) {
   const router = useRouter();
@@ -16,6 +21,7 @@ export function NotificationActions({ hasUnread }: { hasUnread: boolean }) {
     const t = setTimeout(async () => {
       try {
         await api('/api/notifications/read-all', { method: 'POST' });
+        notifyNotificationsChanged();
         router.refresh();
       } catch {
         // 静默
@@ -28,6 +34,7 @@ export function NotificationActions({ hasUnread }: { hasUnread: boolean }) {
     setBusy(true);
     try {
       await api('/api/notifications/read-all', { method: 'POST' });
+      notifyNotificationsChanged();
       router.refresh();
     } finally {
       setBusy(false);
@@ -50,13 +57,14 @@ export function NotificationDelete({ id }: { id: string }) {
   return (
     <button
       aria-label="删除通知"
-      className="font-mono text-[10px] uppercase tracking-widest text-slate-600 transition-colors hover:text-heat disabled:opacity-40"
+      className="font-numeric text-xs text-muted transition-colors hover:text-heat disabled:opacity-40"
       disabled={busy}
       onClick={async () => {
         if (!confirm('删除这条通知？')) return;
         setBusy(true);
         try {
           await api(`/api/notifications/${id}`, { method: 'DELETE' });
+          notifyNotificationsChanged();
           router.refresh();
         } catch (e) {
           alert(e instanceof Error ? e.message : '删除失败');

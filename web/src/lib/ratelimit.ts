@@ -78,12 +78,31 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   return true;
 }
 
-/** 客户端 IP（内网/反代场景取 x-forwarded-for 首段） */
+/** 只读：key 在窗口内已有的命中次数（不记录本次调用） */
+export function rateLimitCount(key: string, windowMs: number): number {
+  const bucket = store.get(key);
+  if (!bucket) return 0;
+  const now = Date.now();
+  return bucket.times.filter((t) => now - t < windowMs).length;
+}
+
+/** 清除 key 的计数（如登录成功后清掉失败次数） */
+export function rateLimitReset(key: string): void {
+  store.delete(key);
+}
+
+/**
+ * 客户端 IP（内网/反代场景）。
+ * 优先取反向代理写入的 x-real-ip；否则取 x-forwarded-for 的最后一段——
+ * 首段是客户端自己就能填的值（代理只是在后面追加真实 IP），按首段限流等于没限。
+ * 注意：这假设应用前面是会追加 XFF 的可信代理；直接暴露公网时应由部署方保证这一点。
+ */
 export function clientIp(req: Request): string {
-  return (
-    req.headers
-      .get('x-forwarded-for')
-      ?.split(',')[0]
-      ?.trim() || 'local'
-  );
+  const real = req.headers.get('x-real-ip')?.trim();
+  if (real) return real;
+  const parts = (req.headers.get('x-forwarded-for') ?? '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : 'local';
 }

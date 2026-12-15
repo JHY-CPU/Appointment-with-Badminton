@@ -141,7 +141,11 @@ export async function saveLineup(tournamentId: string, payload: TeamLineupPayloa
       where: { id: tournamentId },
       data: { teamAName, teamBName },
     });
-    // side 写回报名
+    // side 写回报名：先清空所有已通过报名的旧分队标记，避免被调出队伍的选手还留着原分队
+    await tx.registration.updateMany({
+      where: { tournamentId, status: 'APPROVED', side: { not: null } },
+      data: { side: null },
+    });
     for (const uid of payload.sides.A) {
       await tx.registration.update({
         where: { tournamentId_userId: { tournamentId, userId: uid } },

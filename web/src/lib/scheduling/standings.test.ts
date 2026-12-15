@@ -206,3 +206,61 @@ describe('WALKOVER 弃权比分计入净胜局/净胜分（BWF 惯例）', () =>
     expect(rows.map((r) => r.teamId)).toEqual(['t1', 't2', 't3']);
   });
 });
+
+describe('两队胜场相同时按相互交手排名', () => {
+  it('胜场相同的两队，交手胜者排在前面（即使净胜局更少）', () => {
+    // t1、t2 同为 2 胜：t1 赢过 t2；虽然 t2 净胜局 +3 高于 t1 的 0，t1 仍在前
+    // t3、t4 同为 1 胜：t3 赢过 t4；虽然 t4 净胜局 -1 高于 t3 的 -2，t3 仍在前
+    const rows = computeStandings({
+      teamIds: ['t1', 't2', 't3', 't4'],
+      matches: [
+        { homeTeamId: 't1', awayTeamId: 't2', games: [g(15, 14, 'home'), g(14, 15, 'away'), g(15, 14, 'home')] },
+        { homeTeamId: 't1', awayTeamId: 't3', games: [g(15, 13, 'home'), g(14, 15, 'away'), g(15, 13, 'home')] },
+        { homeTeamId: 't4', awayTeamId: 't1', games: [g(15, 10, 'home'), g(15, 10, 'home')] },
+        { homeTeamId: 't2', awayTeamId: 't3', games: [g(15, 5, 'home'), g(15, 5, 'home')] },
+        { homeTeamId: 't2', awayTeamId: 't4', games: [g(15, 5, 'home'), g(15, 5, 'home')] },
+        { homeTeamId: 't3', awayTeamId: 't4', games: [g(15, 14, 'home'), g(14, 15, 'away'), g(15, 14, 'home')] },
+      ],
+    });
+    expect(rows.map((r) => r.teamId)).toEqual(['t1', 't2', 't3', 't4']);
+  });
+
+  it('弃权判负的交手结果同样生效', () => {
+    // t1 因 t2 弃权获胜（没有补记局分）：t1 净胜局 -1 低于 t2 的 +2，仍按交手结果排在前面
+    const rows = computeStandings({
+      teamIds: ['t1', 't2', 't3', 't4'],
+      matches: [
+        { homeTeamId: 't1', awayTeamId: 't2', games: [], status: 'WALKOVER', winnerTeamId: 't1' },
+        { homeTeamId: 't3', awayTeamId: 't1', games: [g(15, 0, 'home'), g(15, 0, 'home')] },
+        { homeTeamId: 't2', awayTeamId: 't3', games: [g(15, 14, 'home'), g(14, 15, 'away'), g(15, 14, 'home')] },
+        { homeTeamId: 't2', awayTeamId: 't4', games: [g(15, 14, 'home'), g(14, 15, 'away'), g(15, 14, 'home')] },
+        { homeTeamId: 't1', awayTeamId: 't4', games: [g(15, 14, 'home'), g(14, 15, 'away'), g(15, 14, 'home')] },
+      ],
+    });
+    expect(rows.map((r) => r.teamId)).toEqual(['t1', 't2', 't3', 't4']);
+  });
+
+  it('三队循环互胜时不按交手关系，仍按净胜局排序', () => {
+    // t1 胜 t2、t2 胜 t3、t3 胜 t1，三队同为 1 胜：净胜局 t1 +1、t3 0、t2 -1
+    const rows = computeStandings({
+      teamIds: ['t1', 't2', 't3'],
+      matches: [
+        { homeTeamId: 't1', awayTeamId: 't2', games: [g(21, 5, 'home'), g(21, 5, 'home')] },
+        { homeTeamId: 't2', awayTeamId: 't3', games: [g(21, 19, 'home'), g(19, 21, 'away'), g(21, 0, 'home')] },
+        { homeTeamId: 't3', awayTeamId: 't1', games: [g(21, 0, 'home'), g(19, 21, 'away'), g(21, 19, 'home')] },
+      ],
+    });
+    expect(rows.map((r) => r.teamId)).toEqual(['t1', 't3', 't2']);
+  });
+
+  it('同分的两队还没交手过时，按净胜局、净胜分排序', () => {
+    const rows = computeStandings({
+      teamIds: ['t1', 't2', 't3'],
+      matches: [
+        { homeTeamId: 't1', awayTeamId: 't3', games: [g(15, 5, 'home'), g(15, 5, 'home')] },
+        { homeTeamId: 't2', awayTeamId: 't3', games: [g(15, 10, 'home'), g(15, 12, 'home')] },
+      ],
+    });
+    expect(rows.map((r) => r.teamId)).toEqual(['t1', 't2', 't3']);
+  });
+});

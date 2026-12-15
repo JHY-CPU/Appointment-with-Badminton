@@ -56,10 +56,11 @@ export const SCORING_RULES: Record<RulesId, ScoringRules> = {
 export const DEFAULT_RULES_ID: RulesId = 'BWF_15';
 
 export function getRules(id: string | null | undefined): ScoringRules {
-  if (id && id in SCORING_RULES) return SCORING_RULES[id as RulesId];
+  if (isRulesId(id)) return SCORING_RULES[id];
   return SCORING_RULES[DEFAULT_RULES_ID];
 }
 
-export function isRulesId(id: string): id is RulesId {
-  return id in SCORING_RULES;
+export function isRulesId(id: string | null | undefined): id is RulesId {
+  // 必须用 hasOwn 而不是 in：'toString'、'constructor' 等原型属性也会让 in 返回 true
+  return typeof id === 'string' && Object.hasOwn(SCORING_RULES, id);
 }

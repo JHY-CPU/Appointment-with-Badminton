@@ -1,167 +1,79 @@
-import Link from "next/link";
-import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
-import {
-  STATUS_LABELS,
-  STATUS_COLORS,
-  TYPE_LABELS,
-  FORMAT_LABELS,
-  rulesLabel,
-} from "@/lib/labels";
-import { Badge, SectionHeader } from "@/components/ui";
+import Link from 'next/link';
+import { db } from '@/lib/db';
+import { getCurrentUser } from '@/lib/auth';
+import { STATUS_LABELS, STATUS_COLORS, TYPE_LABELS, FORMAT_LABELS, rulesLabel } from '@/lib/labels';
+import { Empty, SectionHeader } from '@/components/ui';
+import { Icon, type IconName } from '@/components/icons';
+import CourtGraphic from '@/components/court-graphic';
 
-export const dynamic = "force-dynamic";
-
-const SECTIONS: { key: string; en: string; zh: string }[] = [
-  { key: "IN_PROGRESS", en: "Now Playing", zh: "进行中" },
-  { key: "REGISTRATION", en: "Sign Up", zh: "报名中" },
-  { key: "SCHEDULED", en: "Upcoming", zh: "待开赛" },
-  { key: "FINISHED", en: "Final", zh: "已结束" },
+export const dynamic = 'force-dynamic';
+const FILTERS = ['', 'REGISTRATION', 'IN_PROGRESS', 'GROUPING', 'SCHEDULED', 'FINISHED'];
+const shortcuts: { href: string; title: string; desc: string; icon: IconName }[] = [
+  { href: '/venues', title: '预约一片场地', desc: '把时间留给打球', icon: 'court' },
+  { href: '/meetups', title: '找到你的搭子', desc: '好球，一起打', icon: 'users' },
+  { href: '/leaderboard', title: '看看校园积分榜', desc: '每场努力都有记录', icon: 'chart' },
+  { href: '/analysis', title: '复盘一场好球', desc: '从回合中找到进步', icon: 'video' },
 ];
 
-export default async function Home() {
+const PAGE_SIZE = 30;
+
+export default async function Home({ searchParams }: { searchParams: Promise<{ status?: string; page?: string }> }) {
+  const query = await searchParams;
+  const { status } = query;
+  const active = status && FILTERS.includes(status) ? status : '';
   const user = await getCurrentUser();
-  const tournaments = await db.tournament.findMany({
-    include: {
-      organizer: { select: { name: true } },
-      _count: { select: { registrations: { where: { status: { not: "WITHDRAWN" } } } } },
-    },
-    orderBy: { createdAt: "desc" },
+  // 按状态筛选后分页：以前一次查出全部赛事并全部渲染，赛事多了首页会越来越慢
+  const page = Math.max(1, Math.floor(Number(query.page)) || 1);
+  const rows = await db.tournament.findMany({
+    where: active ? { status: active } : {},
+    include: { organizer: { select: { name: true } }, _count: { select: { registrations: { where: { status: { not: 'WITHDRAWN' } } } } } },
+    orderBy: { createdAt: 'desc' },
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE + 1,
   });
+  const shown = rows.slice(0, PAGE_SIZE);
+  const hasMore = rows.length > PAGE_SIZE;
+  const pageLink = (p: number) =>
+    p <= 1 ? (active ? `/?status=${active}#events` : '/#events') : `/?${active ? `status=${active}&` : ''}page=${p}#events`;
+  // 各状态的赛事数量（侧栏统计）：只取计数，不载入全部赛事
+  const counts: Record<string, number> = Object.fromEntries(FILTERS.map(s => [s, 0]));
+  for (const c of await db.tournament.groupBy({ by: ['status'], _count: { _all: true } })) {
+    counts[c.status] = c._count._all;
+    counts[''] += c._count._all;
+  }
+  const today = new Date().toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'Asia/Shanghai' });
 
-  const statSignUp = tournaments.filter((t) => t.status === "REGISTRATION").length;
-  const statLive = tournaments.filter((t) => t.status === "IN_PROGRESS").length;
-  const statTotal = tournaments.length;
-
-  return (
-    <div className="space-y-10">
-      {/* Hero */}
-      <section className="clip-corner relative overflow-hidden border border-edge bg-panel">
-        <div className="court-lines absolute inset-0" />
-        <div className="absolute -right-24 -top-24 h-72 w-72 rotate-12 bg-volt/10 blur-3xl" />
-        <div className="absolute -bottom-32 left-1/4 h-56 w-56 -rotate-6 bg-flash/10 blur-3xl" />
-        <div className="relative px-6 py-12 sm:px-12 sm:py-16">
-          <p className="text-[11px] font-black uppercase tracking-[0.35em] text-volt">
-            Campus Badminton League
-          </p>
-          <h1 className="mt-3 text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl">
-            让每一场校园球赛
-            <br />
-            都有<span className="score-glow text-volt">职业级的排面</span>
-          </h1>
-          <p className="mt-4 max-w-xl text-sm leading-7 text-slate-400">
-            报名、抽签编排、场地排期、扫码记分、实时比分墙，一站搞定。
-            计分规则与世界羽联保持一致——2027 年 1 月起默认采用 3×15 新计分制。
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            {user ? (
-              <Link
-                href="/tournaments/new"
-                className="clip-corner bg-volt px-6 py-3 text-sm font-bold text-volt-ink transition-all hover:brightness-110"
-              >
-                + 创建赛事
-              </Link>
+  return <div>
+    <div className="home-intro"><div><h1>{user ? `${user.name}，球场见。` : '今天，也去打场球吧。'}</h1><p>赛事、场地与球友，你的校园羽毛球生活都在这里。</p></div><span className="home-date"><Icon name="calendar" size={16} />{today}</span></div>
+    <section className="home-hero" aria-label="校园羽毛球">
+      <div className="hero-copy"><h2>课表之外，<br />还有你的主场。</h2><p>为一场比赛认真准备，或只是约朋友挥一挥拍。下一场好球，从这里开始。</p><Link href={user ? '/meetups/new' : '/register'} className="button-link">{user ? '约上球友，去打球' : '加入你的校园球场'}<Icon name="arrow" size={17} /></Link></div>
+      <div className="hero-court"><CourtGraphic /><div className="hero-court-label"><span />隔网相见，一拍即合。</div></div>
+    </section>
+    <nav className="home-shortcuts" aria-label="球场快捷入口">{shortcuts.map(item => <Link key={item.href} href={item.href} className="shortcut"><span className="shortcut-icon"><Icon name={item.icon} size={21} /></span><span><strong>{item.title}</strong><small>{item.desc}</small></span><Icon name="diagonal" size={15} /></Link>)}</nav>
+    <div className="home-columns">
+      <section id="events"><SectionHeader en="Events" zh="校园赛事" right={<Link href={user ? '/tournaments/new' : '/login?next=/tournaments/new'} className="inline-flex min-h-11 items-center gap-1 font-semibold text-volt"><Icon name="plus" size={16} />创建赛事</Link>} />
+        <nav className="event-filter" aria-label="筛选赛事状态">{FILTERS.map(s => <Link key={s} href={s ? `/?status=${s}#events` : '/#events'} className={active === s ? 'is-active' : ''} aria-current={active === s ? 'page' : undefined}>{s ? STATUS_LABELS[s] : '全部赛事'}<span>{counts[s]}</span></Link>)}</nav>
+        {shown.length === 0 ? <Empty>这里暂时没有{active ? STATUS_LABELS[active] : ''}赛事。<br /><Link className="inline-flex min-h-11 items-center font-semibold text-volt hover:underline" href={user ? '/tournaments/new' : '/login?next=/tournaments/new'}>发起一场校园比赛<Icon name="arrow" size={15} /></Link></Empty> : <div className="event-list">{shown.map(t => <Link key={t.id} href={`/tournaments/${t.id}`} className="event-card">
+          <div className="event-date-block">{t.startDate ? <><small>{t.startDate.toLocaleDateString('zh-CN', { month: 'long' })}</small><strong>{t.startDate.getDate().toString().padStart(2, '0')}</strong><small>{t.startDate.toLocaleDateString('zh-CN', { weekday: 'short' })}</small></> : <><Icon name="trophy" size={31} /><small>日期待定</small></>}</div>
+          <div className="event-info"><div className="event-title-line"><h3>{t.name}</h3><span className={`ui-badge shrink-0 ${STATUS_COLORS[t.status] ?? ''}`}>{STATUS_LABELS[t.status] ?? t.status}</span></div><div className="event-meta"><span><Icon name="pin" size={14} />{t.venue || '场地待定'}</span><span><Icon name="racket" size={14} />{TYPE_LABELS[t.type]} · {FORMAT_LABELS[t.format]}</span><span>{rulesLabel(t.rulesId)}</span></div><div className="event-bottom"><span>{t.organizer.name} 发起 · {t._count.registrations}/{t.maxPlayers} 人报名</span><strong>查看赛事<Icon name="arrow" size={14} /></strong></div></div>
+        </Link>)}</div>}
+        {(page > 1 || hasMore) && (
+          <nav aria-label="赛事列表分页" className="mt-4 flex items-center justify-between font-numeric text-xs text-muted">
+            {page > 1 ? (
+              <Link href={pageLink(page - 1)} className="button-link">← 上一页</Link>
             ) : (
-              <Link
-                href="/register"
-                className="clip-corner bg-volt px-6 py-3 text-sm font-bold text-volt-ink transition-all hover:brightness-110"
-              >
-                注册账号，开赛
-              </Link>
+              <span />
             )}
-            <Link
-              href="/login"
-              className="clip-corner border border-edge bg-white/[0.03] px-6 py-3 text-sm font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
-            >
-              我要报名
-            </Link>
-          </div>
-          {/* 数据条 */}
-          <div className="mt-10 grid max-w-md grid-cols-3 gap-4">
-            {[
-              { n: statLive, label: "进行中 Live", hot: true },
-              { n: statSignUp, label: "报名中 Open", hot: false },
-              { n: statTotal, label: "全部赛事 Total", hot: false },
-            ].map((s) => (
-              <div key={s.label} className="border-l-2 border-edge pl-3">
-                <div className={`text-3xl font-black tabular-nums ${s.hot ? "text-heat" : "text-white"}`}>
-                  {s.n}
-                </div>
-                <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
-                  {s.label}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-        {/* 斜向能量条 */}
-        <div className="skew-bar absolute bottom-8 right-10 hidden h-10 w-44 bg-volt lg:block">
-          <span className="flex h-full items-center justify-center text-[10px] font-black uppercase tracking-[0.35em] text-volt-ink">
-            Game On · Game On
-          </span>
-        </div>
+            <span>第 {page} 页</span>
+            {hasMore ? (
+              <Link href={pageLink(page + 1)} className="button-link">下一页 →</Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        )}
       </section>
-
-      {tournaments.length === 0 && (
-        <p className="border border-dashed border-edge px-4 py-14 text-center text-sm text-slate-500">
-          还没有赛事，创建第一个吧！
-        </p>
-      )}
-
-      {SECTIONS.map((section) => {
-        const list = tournaments.filter((t) => t.status === section.key);
-        if (list.length === 0) return null;
-        return (
-          <section key={section.key}>
-            <SectionHeader
-              en={section.en}
-              zh={section.zh}
-              right={<span className="font-mono text-xs text-slate-600">{list.length}</span>}
-            />
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {list.map((t) => (
-                <Link
-                  key={t.id}
-                  href={`/tournaments/${t.id}`}
-                  className="clip-corner group relative border border-edge bg-panel p-4 transition-all hover:-translate-y-1 hover:border-volt/60 hover:shadow-[0_10px_36px_rgba(0,0,0,0.5)]"
-                >
-                  <span className="absolute left-0 top-0 h-0.5 w-10 bg-volt" />
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-base font-black text-white transition-colors group-hover:text-volt">
-                      {t.name}
-                    </h3>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_COLORS[t.status]}`}
-                    >
-                      {t.status === "IN_PROGRESS" && (
-                        <span className="live-dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-heat" />
-                      )}
-                      {STATUS_LABELS[t.status]}
-                    </span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    <Badge>{TYPE_LABELS[t.type]}</Badge>
-                    <Badge>{FORMAT_LABELS[t.format]}</Badge>
-                    <Badge color={t.rulesId === "BWF_15" ? "green" : "gray"}>
-                      {rulesLabel(t.rulesId)}
-                    </Badge>
-                  </div>
-                  <div className="mt-4 flex items-center gap-3 text-xs text-slate-500">
-                    <span className="font-mono font-bold text-slate-400">
-                      {t._count.registrations}
-                      <span className="text-slate-600">/{t.maxPlayers}</span> 人
-                    </span>
-                    {t.venue && <span>{t.venue}</span>}
-                    <span className="ml-auto font-mono text-[10px] uppercase tracking-widest">
-                      by {t.organizer.name}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <aside className="home-aside"><section className="aside-panel"><h2>校园赛场，一眼掌握</h2><div className="stat-line"><span>正在报名</span><strong>{counts.REGISTRATION}</strong></div><div className="stat-line"><span>正在进行</span><strong>{counts.IN_PROGRESS}</strong></div><div className="stat-line"><span>累计赛事</span><strong>{counts['']}</strong></div></section><section className="aside-panel aside-rule"><Icon name="racket" size={29} /><h2>每一分，都有据可依。</h2><p>赛事支持 3×21 与 3×15 计分制。报名之前，记得查看该场赛事的规则和时间。</p><Link href="/leaderboard">去看看校园战绩<Icon name="arrow" size={14} /></Link></section></aside>
     </div>
-  );
+  </div>;
 }

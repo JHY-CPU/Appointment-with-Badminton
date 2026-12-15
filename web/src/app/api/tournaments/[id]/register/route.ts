@@ -1,7 +1,9 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
+import { rateLimit } from '@/lib/ratelimit';
+import { releaseTeamAfterWithdrawal } from '@/lib/tournament/registration';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -15,12 +17,17 @@ function formatDeadline(d: Date): string {
 type RegisterResult = { error: string; status: number } | { id: string; teamId: string | null };
 
 /** 用户报名（双打可携带队友学号自动配对）；截止时间与人数上限在事务内硬校验 */
-export async function POST(req: NextRequest, { params }: Params) {
+async function __POST(req: NextRequest, { params }: Params) {
   const { id: tournamentId } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
 
-  const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  // 每用户每分钟最多 10 次报名请求，防脚本刷报名
+  if (!rateLimit(`tournament:register:${user.id}`, 10, 60 * 1000)) {
+    return fail('操作过于频繁，请稍后再试', 429);
+  }
+
+  const payload = await readJson(req) as Record<string, unknown>;
   const partnerStudentId = String(payload.partnerStudentId ?? '').trim() || null;
 
   // 校验（截止/上限/重复报名）与创建放在同一事务：count 与 create 原子执行，避免并发超员
@@ -54,11 +61,14 @@ export async function POST(req: NextRequest, { params }: Params) {
         const partnerReg = await tx.registration.findUnique({
           where: { tournamentId_userId: { tournamentId, userId: partnerUser.id } },
         });
+        // 混双必须一男一女：双方性别都已知且相同时不自动配对（仍可报名，由组织者另行安排）
+        const sameKnownGender = user.gender !== 'UNKNOWN' && user.gender === partnerUser.gender;
         if (
           partnerReg &&
           partnerReg.status !== 'WITHDRAWN' &&
           !partnerReg.teamId &&
-          partnerReg.partnerStudentId === user.studentId
+          partnerReg.partnerStudentId === user.studentId &&
+          !(t.type === 'MIXED' && sameKnownGender)
         ) {
           const team = await tx.team.create({
             data: {
@@ -115,23 +125,17 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     return fail('赛程已生成，不能移除报名');
   }
 
-  await db.registration.update({
-    where: { id: reg.id },
-    data: { status: 'WITHDRAWN', teamId: null },
-  });
-
-  // 队伍若再无有效成员则删除；已被比赛引用的队伍保留，避免破坏赛程与成绩
-  if (reg.teamId) {
-    const activeMembers = await db.registration.count({
-      where: { teamId: reg.teamId, status: { not: 'WITHDRAWN' } },
+  await db.$transaction(async (tx) => {
+    await tx.registration.update({
+      where: { id: reg.id },
+      data: { status: 'WITHDRAWN', teamId: null },
     });
-    if (activeMembers === 0) {
-      const referenced = await db.match.count({
-        where: { OR: [{ homeTeamId: reg.teamId }, { awayTeamId: reg.teamId }] },
-      });
-      if (referenced === 0) await db.team.delete({ where: { id: reg.teamId } });
-    }
-  }
+    // 队伍已被比赛引用则保留（避免破坏赛程与成绩）；双打只剩一人则解散，剩余成员回到未配对
+    if (reg.teamId) await releaseTeamAfterWithdrawal(tx, reg.teamId);
+  });
 
   return ok({ withdrawn: true });
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

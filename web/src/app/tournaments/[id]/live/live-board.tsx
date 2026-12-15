@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { api } from '@/lib/client';
 import type { GroupStandingsDTO, MatchDTO } from '@/lib/tournament/dto';
@@ -38,33 +38,33 @@ interface LiveResp {
 
 function LiveMatchCard({ m }: { m: MatchDTO }) {
   return (
-    <div className="clip-corner relative border-2 border-heat/50 bg-panel p-5 shadow-[0_0_36px_rgba(255,77,94,0.12)]">
+    <div className="clip-corner relative border-2 border-heat/50 bg-panel p-5 ">
       <span className="absolute left-0 top-0 h-0.5 w-16 bg-heat" />
-      <div className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.25em]">
-        <span className="text-slate-500">
-          {m.courtNo ? `COURT ${m.courtNo}` : '待定'}
-          {m.groupName ? ` · ${m.groupName}组` : m.stage === 'KNOCKOUT' ? ' · KO' : ''}
+      <div className="flex items-center justify-between font-numeric text-xs font-bold">
+        <span className="text-muted">
+          {m.courtNo ? `${m.courtNo} 号场` : '待定'}
+          {m.groupName ? ` · ${m.groupName}组` : m.stage === 'KNOCKOUT' ? ' · 淘汰赛' : ''}
         </span>
         <span className="flex items-center gap-1.5 text-heat">
           <span className="live-dot inline-block h-2 w-2 rounded-full bg-heat" />
-          LIVE
+          进行中
         </span>
       </div>
       <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <div className="truncate text-right text-xl font-black text-white">{m.homeName}</div>
+        <div className="break-words text-right text-base sm:text-xl font-semibold text-content">{m.homeName}</div>
         <div className="text-center">
-          <div className="font-mono text-5xl font-black tabular-nums text-white">
+          <div className="font-numeric text-5xl font-semibold tabular-nums text-content">
             {m.score.current.a}
-            <span className="mx-1.5 text-slate-600">:</span>
+            <span className="mx-1.5 text-muted">:</span>
             {m.score.current.b}
           </div>
           {m.score.games.length > 0 && (
-            <div className="mt-1 font-mono text-xs text-slate-500">{formatScore(m)}</div>
+            <div className="mt-1 font-numeric text-xs text-muted">{formatScore(m)}</div>
           )}
         </div>
-        <div className="truncate text-left text-xl font-black text-white">{m.awayName}</div>
+        <div className="break-words text-left text-base sm:text-xl font-semibold text-content">{m.awayName}</div>
       </div>
-      <div className="mt-3 text-center font-mono text-xs text-slate-500">
+      <div className="mt-3 text-center font-numeric text-xs text-muted">
         局分 <span className="font-bold text-volt">{m.score.gamesWon.home}</span>
         {' - '}
         <span className="font-bold text-volt">{m.score.gamesWon.away}</span>
@@ -81,23 +81,35 @@ function LiveMatchCard({ m }: { m: MatchDTO }) {
 export default function LiveBoard({ tournamentId }: { tournamentId: string }) {
   const [data, setData] = useState<LiveResp | null>(null);
   const [error, setError] = useState('');
+  /** 请求序号：只采纳最后一次请求的结果，先发后到的旧数据不能覆盖新比分 */
+  const seqRef = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++seqRef.current;
     try {
       const d = await api<LiveResp>(`/api/tournaments/${tournamentId}/live`);
+      if (seq !== seqRef.current) return;
       setData(d);
       setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : '加载失败');
+      if (seq === seqRef.current) setError(e instanceof Error ? e.message : '加载失败');
     }
   }, [tournamentId]);
 
+  // 页面在后台标签页时不轮询，回到前台立即刷新
   useEffect(() => {
     const first = setTimeout(load, 0); // 立即拉取一次
-    const timer = setInterval(load, 5000);
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 5000);
+    const onVisible = () => {
+      if (!document.hidden) void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
     };
   }, [load]);
 
@@ -118,19 +130,19 @@ export default function LiveBoard({ tournamentId }: { tournamentId: string }) {
         <div className="court-lines absolute inset-0 opacity-50" />
         <div className="relative flex flex-wrap items-start justify-between gap-4 p-6">
           <div>
-            <p className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.3em] text-heat">
+            <p className="flex items-center gap-2 text-xs font-semibold text-heat">
               <span className="live-dot inline-block h-2 w-2 rounded-full bg-heat" />
-              Live Center
+              实时比分
             </p>
-            <h1 className="mt-2 text-2xl font-black text-white">{t.name}</h1>
-            <p className="mt-2 font-mono text-xs text-slate-400">
+            <h1 className="mt-2 text-2xl font-semibold text-content">{t.name}</h1>
+            <p className="mt-2 font-numeric text-xs text-subtle">
               {TYPE_LABELS[t.type]} · {FORMAT_LABELS[t.format]} · {rulesLabel(t.rulesId)} ·{' '}
               {t.venue || '场地待定'}（{t.courtCount} 片）
             </p>
           </div>
-          <div className="flex items-center gap-3 border border-edge bg-black/30 p-3">
-            {url && <QRCodeSVG value={url} size={84} fgColor="#e9eef4" bgColor="transparent" />}
-            <div className="max-w-[150px] text-[11px] leading-5 text-slate-500">
+          <div className="flex items-center gap-3 border border-edge bg-surface-soft p-3">
+            {url && <QRCodeSVG value={url} size={84} fgColor="#213a30" bgColor="#ffffff" marginSize={2} />}
+            <div className="max-w-[150px] text-xs leading-5 text-muted">
               扫码看实时比分
               <br />
               每 5 秒自动刷新
@@ -142,14 +154,14 @@ export default function LiveBoard({ tournamentId }: { tournamentId: string }) {
       {/* 团体赛总比分横幅 */}
       {t.format === 'TEAM' && data.teamMatches.length > 0 && (
         <div className="clip-corner flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border border-volt/40 bg-volt/[0.06] px-6 py-5">
-          <span className="text-2xl font-black text-white">{t.teamAName}</span>
-          <span className="score-glow font-mono text-6xl font-black tabular-nums text-volt">
+          <span className="text-2xl font-semibold text-content">{t.teamAName}</span>
+          <span className="score-glow font-numeric text-6xl font-semibold tabular-nums text-volt">
             {data.teamMatches.filter((m) => m.winnerTeamId && m.winnerTeamId === m.homeTeamId).length}
-            <span className="mx-2 text-slate-600">:</span>
+            <span className="mx-2 text-muted">:</span>
             {data.teamMatches.filter((m) => m.winnerTeamId && m.winnerTeamId === m.awayTeamId).length}
           </span>
-          <span className="text-2xl font-black text-white">{t.teamBName}</span>
-          <span className="font-mono text-xs text-slate-500">五场三胜</span>
+          <span className="text-2xl font-semibold text-content">{t.teamBName}</span>
+          <span className="font-numeric text-xs text-muted">五场三胜</span>
         </div>
       )}
 
@@ -159,7 +171,7 @@ export default function LiveBoard({ tournamentId }: { tournamentId: string }) {
         {data.inProgress.length === 0 ? (
           <Empty>当前没有进行中的比赛</Empty>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 xl:grid-cols-2">
             {data.inProgress.map((m) => (
               <LiveMatchCard key={m.id} m={m} />
             ))}
@@ -226,7 +238,7 @@ export default function LiveBoard({ tournamentId }: { tournamentId: string }) {
           <div className="space-y-4">
             {koRounds.map((round) => (
               <div key={round}>
-                <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">
+                <div className="mb-1.5 font-numeric text-xs font-bold text-muted">
                   {knockoutRoundLabel(round, koMin, koMax)}
                 </div>
                 <div className="space-y-1.5">

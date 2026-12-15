@@ -368,21 +368,24 @@ export async function generateKnockoutStage(tournamentId: string): Promise<Gener
     standingsByGroup.set(g.id, new Map(rows.map((row) => [row.teamId, row.rank])));
   }
 
-  // 出线排位 → 种子序列（名次缺失处轮空）
+  // 出线排位 → 种子序列。小组人数不足时对应名次没有队伍（如 7 人 3 组、每组出线 4 名），
+  // 种子序列中间会出现空洞，与镜像位凑成「双轮空场次」，导致淘汰赛对阵根本生成不了；
+  // 这里把实际出线的队伍按原顺序压紧后重新编号，轮空只留在首轮的高种子位。
   const advance = t.advancePerGroup;
   const order = qualifierSeedOrder(groups.length, advance);
-  const teamsBySeed: (Team | null)[] = order.map((ref) => {
+  const slotted: (Team | null)[] = order.map((ref) => {
     const g = groups[ref.groupIndex];
     const rankMap = standingsByGroup.get(g.id);
     const teamId = [...(rankMap?.entries() ?? [])].find(([, rank]) => rank === ref.rank)?.[0];
     return teamId ? (g.teams.find((tm) => tm.id === teamId) ?? null) : null;
   });
-  const qualified = teamsBySeed.filter(Boolean).length;
+  const teamsBySeed: Team[] = slotted.filter((tm): tm is Team => tm !== null);
+  const qualified = teamsBySeed.length;
   if (qualified < 2) throw new GenerateError('出线队伍不足，无法生成淘汰赛');
 
   const warnings: string[] = [];
   if (qualified < order.length) {
-    warnings.push('部分小组人数不足，相应名次轮空');
+    warnings.push(`${order.length - qualified} 个出线名额因小组人数不足轮空，已按实际出线队伍重新排定种子`);
   }
 
   const startRound = Math.max(0, ...groupMatches.map((m) => m.round)) + 1;

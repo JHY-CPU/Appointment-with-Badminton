@@ -38,3 +38,16 @@ export async function findRelation(a: string, b: string) {
     },
   });
 }
+
+/**
+ * 各好友发给我的未读数（一次 groupBy 查询取齐）。
+ * 好友列表以前是每个好友查一次（N+1），好友一多就是几十次查询。
+ */
+export async function unreadCountBySender(userId: string): Promise<Map<string, number>> {
+  const rows = await db.directMessage.groupBy({
+    by: ['senderId'],
+    where: { receiverId: userId, readAt: null },
+    _count: { _all: true },
+  });
+  return new Map(rows.map((r) => [r.senderId, r._count._all]));
+}

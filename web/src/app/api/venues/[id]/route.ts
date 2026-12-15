@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { todayStr } from '@/lib/booking';
 
@@ -12,7 +12,7 @@ function intOrNull(v: unknown): number | null {
 }
 
 /** 更新场馆设置（仅管理员） */
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function __PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
@@ -21,7 +21,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const venue = await db.venue.findUnique({ where: { id } });
   if (!venue) return fail('场馆不存在', 404);
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const data: Record<string, unknown> = {};
 
   if (body.name !== undefined) {
@@ -123,3 +123,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     maxHoursPerUserPerDay: updated.maxHoursPerUserPerDay,
   });
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const PATCH = withBodyLimit(__PATCH);

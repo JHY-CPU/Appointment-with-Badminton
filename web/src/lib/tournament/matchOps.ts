@@ -2,6 +2,7 @@
 import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { getRules } from '@/lib/scoring/rules';
+import { invalidateLeaderboard } from '@/lib/leaderboard';
 import {
   parseScoreLog,
   replayMatch,
@@ -14,6 +15,7 @@ export class MatchOpError extends Error {}
 
 type MatchWithTournament = Prisma.MatchGetPayload<{ include: { tournament: true } }>;
 type MatchDataUpdate = Prisma.MatchUncheckedUpdateManyInput;
+type Tx = Prisma.TransactionClient;
 
 /** 乐观锁重试次数：updatedAt 作为版本号，并发记分冲突时重读重算后重试 */
 const MAX_OP_ATTEMPTS = 5;
@@ -54,36 +56,88 @@ async function casUpdate(m: MatchWithTournament, data: MatchDataUpdate): Promise
   return result.count > 0;
 }
 
-/** 晋级喂入：把胜者写进下一场对应槽位，双方齐则 READY */
-async function feedNext(matchId: string, winnerTeamId: string): Promise<void> {
-  const m = await db.match.findUnique({ where: { id: matchId } });
-  if (!m?.nextMatchId) return;
-  const next = await db.match.findUnique({ where: { id: m.nextMatchId } });
-  if (!next || next.status !== 'PENDING') return;
-  const isHome = m.nextMatchSlot === 'HOME';
-  const homeAfter = isHome ? winnerTeamId : next.homeTeamId;
-  const awayAfter = isHome ? next.awayTeamId : winnerTeamId;
-  await db.match.update({
-    where: { id: next.id },
-    data: {
-      ...(isHome ? { homeTeamId: winnerTeamId } : { awayTeamId: winnerTeamId }),
-      ...(homeAfter && awayAfter ? { status: 'READY' } : {}),
-    },
-  });
+/**
+ * 是否为 SQLite 写锁竞争（database is locked、事务冲突、等锁超时）。
+ * 这种错误发生在事务开头，整个事务已回滚，重读后重试即可。
+ */
+function isWriteBusy(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  if (code === 'P2034' || code === 'P2028' || code === 'P1008') return true;
+  return /database is locked|SQLITE_BUSY/i.test(err instanceof Error ? err.message : String(err));
 }
 
-/** 悔胜：从下一场移除该胜者 */
-async function unfeedNext(matchId: string, winnerTeamId: string): Promise<void> {
-  const m = await db.match.findUnique({ where: { id: matchId } });
-  if (!m?.nextMatchId) return;
-  const next = await db.match.findUnique({ where: { id: m.nextMatchId } });
+/**
+ * 条件更新本场比赛，并在同一个事务里做晋级联动。
+ * 条件更新是事务的第一条语句，一开始就拿到 SQLite 写锁，后面的联动（读本场、改下一场）
+ * 与同一场比赛的其他记分操作互斥。分开做时，同一场比赛的「记完最后一分 / 判负」与
+ * 「悔分 / 重置」同时到达，可能出现本场已回到待赛、胜者却仍被写进下一场。
+ * 返回 false 表示读到的版本已被其他请求改过，或写锁竞争，调用方需重读重算后重试。
+ */
+async function casUpdateLinked(
+  m: MatchWithTournament,
+  data: MatchDataUpdate,
+  link: { kind: 'feed' | 'unfeed'; winnerTeamId: string } | null,
+): Promise<boolean> {
+  // 没有联动时保持单条语句，不额外开事务
+  if (!link) return casUpdate(m, data);
+  try {
+    return await db.$transaction(async (tx) => {
+      const result = await tx.match.updateMany({
+        where: { id: m.id, scoreLog: m.scoreLog, status: m.status },
+        data,
+      });
+      if (result.count === 0) return false;
+      if (link.kind === 'feed') await feedNext(tx, m, link.winnerTeamId);
+      else await unfeedNext(tx, m, link.winnerTeamId);
+      return true;
+    });
+  } catch (err) {
+    if (isWriteBusy(err)) return false;
+    throw err;
+  }
+}
+
+/**
+ * 晋级喂入：把胜者写进下一场对应槽位，双方齐则 READY。
+ * 分两步做：先按「下一场仍在等待」的条件原子写入自己的槽位，再重读判断双方是否到齐。
+ * 不能基于同一份快照判断——两场半决赛几乎同时结束时，各自只看到自己写入的那一侧，
+ * 下一场会永远停在 PENDING。
+ * 必须在已完成本场的那个事务里调用（见 casUpdateLinked）。
+ */
+async function feedNext(tx: Tx, m: MatchWithTournament, winnerTeamId: string): Promise<void> {
+  if (!m.nextMatchId) return;
+  const isHome = m.nextMatchSlot === 'HOME';
+  const written = await tx.match.updateMany({
+    where: { id: m.nextMatchId, status: 'PENDING' },
+    data: isHome ? { homeTeamId: winnerTeamId } : { awayTeamId: winnerTeamId },
+  });
+  // 下一场已经不是 PENDING（已凑齐或已开打）：重复喂入同一胜者，无需处理
+  if (written.count === 0) return;
+  const next = await tx.match.findUnique({ where: { id: m.nextMatchId } });
+  if (next?.homeTeamId && next.awayTeamId) {
+    await tx.match.updateMany({
+      where: { id: next.id, status: 'PENDING' },
+      data: { status: 'READY' },
+    });
+  }
+}
+
+/**
+ * 悔胜：从下一场移除该胜者。下一场还剩一支队时回到 PENDING，
+ * 这样新的胜者产生后 feedNext 的条件写入才能命中。
+ * 必须在把本场改回未完成的那个事务里调用（见 casUpdateLinked）。
+ */
+async function unfeedNext(tx: Tx, m: MatchWithTournament, winnerTeamId: string): Promise<void> {
+  if (!m.nextMatchId) return;
+  const next = await tx.match.findUnique({ where: { id: m.nextMatchId } });
   if (!next) return;
   const isHome = next.homeTeamId === winnerTeamId;
   const isAway = next.awayTeamId === winnerTeamId;
   if (!isHome && !isAway) return;
   const homeAfter = isHome ? null : next.homeTeamId;
   const awayAfter = isAway ? null : next.awayTeamId;
-  await db.match.update({
+  await tx.match.update({
     where: { id: next.id },
     data: {
       ...(isHome ? { homeTeamId: null } : { awayTeamId: null }),
@@ -115,14 +169,18 @@ export async function applyPoint(matchId: string, side: Side): Promise<MatchSnap
     const snap = replayMatch(log, getRules(m.tournament.rulesId));
     const winnerTeamId = snap.finished ? winnerTeamIdOf(m, snap.winner as Side) : null;
 
-    const ok = await casUpdate(m, {
-      scoreLog: serializeScoreLog(log),
-      status: snap.finished ? 'FINISHED' : 'IN_PROGRESS',
-      winnerTeamId,
-    });
+    // 打完最后一分时，晋级联动与本场的条件更新在同一个事务里；重复写入同一胜者是无害的
+    const ok = await casUpdateLinked(
+      m,
+      {
+        scoreLog: serializeScoreLog(log),
+        status: snap.finished ? 'FINISHED' : 'IN_PROGRESS',
+        winnerTeamId,
+      },
+      winnerTeamId ? { kind: 'feed', winnerTeamId } : null,
+    );
     if (!ok) continue;
-    // 本场更新成功后再做晋级联动；feedNext 重复写入同一胜者是无害的
-    if (winnerTeamId) await feedNext(m.id, winnerTeamId);
+    invalidateLeaderboard();
     return snap;
   }
   throw new MatchOpError('记分冲突，请重试');
@@ -134,8 +192,13 @@ export async function undoPoint(matchId: string): Promise<MatchSnapshot> {
     const m = await loadMatch(matchId);
     ensureTournamentInProgress(m);
     const log = parseScoreLog(m.scoreLog);
+    // 判负结果一律不能用「撤销上一分」回退：判负前记过的分数还留在 scoreLog 里，
+    // 逐分回退会把比赛变回进行中，却不会撤回已经喂进下一轮的晋级
+    if (m.status === 'WALKOVER') {
+      throw new MatchOpError('该场为判负结果，请使用「重置」撤销');
+    }
     if (log.length === 0) {
-      if (m.status === 'WALKOVER' || m.status === 'FINISHED') {
+      if (m.status === 'FINISHED') {
         throw new MatchOpError('该场为判负结果，请使用「重置」撤销');
       }
       throw new MatchOpError('没有可撤销的分数');
@@ -144,14 +207,18 @@ export async function undoPoint(matchId: string): Promise<MatchSnapshot> {
     if (wasFinished) await ensureNextNotStarted(m.id);
     log.pop();
     const snap = replayMatch(log, getRules(m.tournament.rulesId));
-    const ok = await casUpdate(m, {
-      scoreLog: serializeScoreLog(log),
-      status: log.length === 0 ? 'READY' : 'IN_PROGRESS',
-      winnerTeamId: null,
-    });
+    // 本场回到未完成状态，同一个事务里撤销晋级喂入（下一场没该胜者时为空操作，幂等）
+    const ok = await casUpdateLinked(
+      m,
+      {
+        scoreLog: serializeScoreLog(log),
+        status: log.length === 0 ? 'READY' : 'IN_PROGRESS',
+        winnerTeamId: null,
+      },
+      wasFinished && m.winnerTeamId ? { kind: 'unfeed', winnerTeamId: m.winnerTeamId } : null,
+    );
     if (!ok) continue;
-    // 本场已回到未完成状态，再撤销晋级喂入（下一场没该胜者时为空操作，幂等）
-    if (wasFinished && m.winnerTeamId) await unfeedNext(m.id, m.winnerTeamId);
+    invalidateLeaderboard();
     return snap;
   }
   throw new MatchOpError('记分冲突，请重试');
@@ -164,13 +231,13 @@ export async function resetMatch(matchId: string): Promise<void> {
     ensureTournamentInProgress(m);
     const wasDone = m.status === 'FINISHED' || m.status === 'WALKOVER';
     if (wasDone) await ensureNextNotStarted(m.id);
-    const ok = await casUpdate(m, {
-      scoreLog: '[]',
-      status: 'READY',
-      winnerTeamId: null,
-    });
+    const ok = await casUpdateLinked(
+      m,
+      { scoreLog: '[]', status: 'READY', winnerTeamId: null },
+      wasDone && m.winnerTeamId ? { kind: 'unfeed', winnerTeamId: m.winnerTeamId } : null,
+    );
     if (!ok) continue;
-    if (wasDone && m.winnerTeamId) await unfeedNext(m.id, m.winnerTeamId);
+    invalidateLeaderboard();
     return;
   }
   throw new MatchOpError('记分冲突，请重试');
@@ -185,9 +252,9 @@ export async function setWalkover(matchId: string, side: Side): Promise<void> {
       throw new MatchOpError('当前比赛状态不可判负');
     }
     const winnerTeamId = winnerTeamIdOf(m, side);
-    const ok = await casUpdate(m, { status: 'WALKOVER', winnerTeamId });
+    const ok = await casUpdateLinked(m, { status: 'WALKOVER', winnerTeamId }, { kind: 'feed', winnerTeamId });
     if (!ok) continue;
-    await feedNext(m.id, winnerTeamId);
+    invalidateLeaderboard();
     return;
   }
   throw new MatchOpError('记分冲突，请重试');

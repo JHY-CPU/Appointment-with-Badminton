@@ -40,7 +40,8 @@ function scoreText(
 export async function tournamentWorkbook(
   tournamentId: string,
 ): Promise<{ buffer: Buffer; filename: string }> {
-  const bundle = await loadTournamentBundle(tournamentId);
+  // 成绩册只有组织者/管理员能导出，报名名单要包含待审核的
+  const bundle = await loadTournamentBundle(tournamentId, { fullRegistrations: true });
   if (!bundle) throw new Error('赛事不存在');
 
   const wb = new ExcelJS.Workbook();
@@ -58,7 +59,13 @@ export async function tournamentWorkbook(
       : '';
     ws.addRow([
       m.round,
-      m.stage === 'KNOCKOUT' ? '淘汰赛' : '小组赛',
+      m.stage === 'KNOCKOUT'
+        ? '淘汰赛'
+        : m.stage === 'TEAM'
+          ? '团体赛'
+          : bundle.tournament.format === 'ROUND_ROBIN'
+            ? '循环赛'
+            : '小组赛',
       m.groupName ?? '',
       m.courtNo ?? '',
       m.homeName,

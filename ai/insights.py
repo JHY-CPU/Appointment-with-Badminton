@@ -178,7 +178,7 @@ def _footwork(video_path: str, H: np.ndarray, out_path: Path, progress_cb=None) 
                     prev = None  # 锚点重置：下次取最大块重新锁定
 
         if progress_cb and total and f % max(1, total // 10) == 0:
-            progress_cb()
+            progress_cb(f / total)
         f += 1
     cap.release()
 
@@ -214,7 +214,7 @@ def _footwork(video_path: str, H: np.ndarray, out_path: Path, progress_cb=None) 
     }
 
 
-def _pose_snapshots(video_path: str, task_media: Path, result: dict) -> dict:
+def _pose_snapshots(video_path: str, task_media: Path, result: dict, progress_cb=None) -> dict:
     """姿态快照 v2：MediaPipe 提取击球瞬间人像骨架 + 持拍侧肘关节角度。
 
     相比 v1 的改进：
@@ -252,6 +252,8 @@ def _pose_snapshots(video_path: str, task_media: Path, result: dict) -> dict:
     pose_connection = mp.solutions.pose.POSE_CONNECTIONS
 
     for i, ht in enumerate(times, 1):
+        if progress_cb:
+            progress_cb((i - 1) / len(times))
         best = None  # (score, frame, res)
         for off in WINDOW:
             cap.set(cv2.CAP_PROP_POS_MSEC, max(0, (ht + off)) * 1000)
@@ -275,13 +277,14 @@ def _pose_snapshots(video_path: str, task_media: Path, result: dict) -> dict:
         out = task_media / f"pose-{i:02d}.jpg"
         imwrite_unicode(out, frame)
 
-        # 双臂肘关节角度，取可见度更高的一侧
-        elbow_right = angle(lm[11], lm[13], lm[15]) if lm[13].visibility > 0.3 and lm[11].visibility > 0.3 else None
-        elbow_left = angle(lm[12], lm[14], lm[16]) if lm[14].visibility > 0.3 and lm[12].visibility > 0.3 else None
-        if elbow_right is not None and (elbow_left is None or lm[13].visibility >= lm[14].visibility):
-            elbow, arm = elbow_right, "右"
-        elif elbow_left is not None:
+        # 肘关节角度 = 肩、肘、腕三点在「肘」处的夹角（angle 的顶点是第三个参数）。
+        # MediaPipe 关键点：11/13/15 是左肩/左肘/左腕，12/14/16 是右肩/右肘/右腕；左右取可见度更高的一侧。
+        elbow_left = angle(lm[11], lm[15], lm[13]) if lm[13].visibility > 0.3 and lm[11].visibility > 0.3 else None
+        elbow_right = angle(lm[12], lm[16], lm[14]) if lm[14].visibility > 0.3 and lm[12].visibility > 0.3 else None
+        if elbow_left is not None and (elbow_right is None or lm[13].visibility >= lm[14].visibility):
             elbow, arm = elbow_left, "左"
+        elif elbow_right is not None:
+            elbow, arm = elbow_right, "右"
         else:
             elbow, arm = None, None
 
@@ -293,6 +296,7 @@ def _pose_snapshots(video_path: str, task_media: Path, result: dict) -> dict:
             "visibilityPct": round(score * 100),
         })
     cap.release()
+    pose_model.close()
 
     angles = [s["elbowDeg"] for s in snapshots if s["elbowDeg"] is not None]
     return {
@@ -320,9 +324,12 @@ def calibrate_and_insights(video_path: str, task_media: Path, points: list[list[
 
     heatmap = _heatmap_from_pts(mapped, task_media / "heatmap.png", lambda: report(0.5))
     report(0.6)
-    footwork = _footwork(video_path, H, task_media / "footwork.png", lambda: report(0.75))
-    report(0.85)
-    pose = _pose_snapshots(video_path, task_media, result)
+    # 进度细分到处理过程内部：长视频的步法追踪可能持续几分钟，
+    # 进度一直不动会被网页端误判为任务卡死
+    footwork = _footwork(video_path, H, task_media / "footwork.png", lambda r: report(0.6 + r * 0.25))
+    pose = _pose_snapshots(
+        video_path, task_media, result, lambda r: report(0.85 + r * 0.15)
+    )
     report(1.0)
 
     insights = {

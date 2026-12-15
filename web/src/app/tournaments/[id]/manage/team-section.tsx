@@ -39,6 +39,22 @@ export default function TeamSection({ bundle }: { bundle: TournamentBundle }) {
     for (const ty of TYPES) {
       init[ty.key] = ty.singles ? { a: '', b: '' } : { a1: '', a2: '', b1: '', b2: '' };
     }
+    // 之前保存过排阵：用五场比赛的主客队回填，重新打开后台不用从头再选一遍
+    const teamById = new Map(bundle.teams.map((tm) => [tm.id, tm]));
+    for (const m of bundle.matches) {
+      const ty = TYPES[m.round - 1];
+      const home = m.homeTeamId ? teamById.get(m.homeTeamId) : undefined;
+      const away = m.awayTeamId ? teamById.get(m.awayTeamId) : undefined;
+      if (m.stage !== 'TEAM' || !ty || !home || !away) continue;
+      init[ty.key] = ty.singles
+        ? { a: home.player1Id ?? '', b: away.player1Id ?? '' }
+        : {
+            a1: home.player1Id ?? '',
+            a2: home.player2Id ?? '',
+            b1: away.player1Id ?? '',
+            b2: away.player2Id ?? '',
+          };
+    }
     return init;
   });
   const [msg, setMsg] = useState('');
@@ -126,32 +142,32 @@ export default function TeamSection({ bundle }: { bundle: TournamentBundle }) {
 
   return (
     <Card>
-      <h3 className="mb-1 font-black text-white">🛡️ 排兵布阵（五场三胜）</h3>
-      <p className="mb-4 text-xs leading-5 text-slate-500">
+      <h3 className="mb-1 font-semibold text-content">🛡️ 排兵布阵（五场三胜）</h3>
+      <p className="mb-4 text-xs leading-5 text-muted">
         男单 / 女单 / 男双 / 女双 / 混双 共五场，先胜三场者夺冠。A 队为五场中的主队位。
-        保存后生成赛程，可在记分台逐场记分；重新保存将清空已有比分（仅限未开赛时）。
+        保存后生成赛程，可在记分台逐场记分。开赛后如需紧急调阵（如选手受伤），可用「强制重排」，会清空已有比分。
       </p>
 
       <div className="mb-4 grid grid-cols-2 gap-4">
-        <label className="block text-sm text-slate-300">
+        <label className="block text-sm text-subtle">
           A 队名称
           <Input className="mt-1" value={teamAName} maxLength={20} onChange={(e) => setTeamAName(e.target.value)} />
         </label>
-        <label className="block text-sm text-slate-300">
+        <label className="block text-sm text-subtle">
           B 队名称
           <Input className="mt-1" value={teamBName} maxLength={20} onChange={(e) => setTeamBName(e.target.value)} />
         </label>
       </div>
 
       {/* 选手分队 */}
-      <h4 className="mb-2 font-bold text-slate-200">选手分队（{players.length} 人）</h4>
+      <h4 className="mb-2 font-bold text-content">选手分队（{players.length} 人）</h4>
       {players.length === 0 ? (
-        <p className="text-sm text-slate-500">暂无通过报名的选手</p>
+        <p className="text-sm text-muted">暂无通过报名的选手</p>
       ) : (
         <div className="space-y-1.5">
           {players.map((p) => (
-            <div key={p.userId} className="flex items-center gap-3 border border-edge bg-black/20 px-3 py-2 text-sm">
-              <span className="font-bold text-white">{p.name}</span>
+            <div key={p.userId} className="flex items-center gap-3 border border-edge bg-surface-soft px-3 py-2 text-sm">
+              <span className="font-bold text-content">{p.name}</span>
               <span className="ml-auto flex gap-1.5">
                 <Button
                   size="sm"
@@ -174,20 +190,20 @@ export default function TeamSection({ bundle }: { bundle: TournamentBundle }) {
           ))}
         </div>
       )}
-      <p className="mt-2 font-mono text-[10px] text-slate-500">
+      <p className="mt-2 font-numeric text-xs text-muted">
         A 队 {sideAPlayers.length} 人 · B 队 {sideBPlayers.length} 人（每队建议 5+ 人，覆盖五个类型）
       </p>
 
       {/* 五场排阵 */}
-      <h4 className="mb-2 mt-5 font-bold text-slate-200">五场排阵</h4>
+      <h4 className="mb-2 mt-5 font-bold text-content">五场排阵</h4>
       <div className="space-y-3">
         {TYPES.map((ty) => {
           const l = lineup[ty.key];
           const aList = ty.singles ? sideAPlayers : sideAPlayers;
           const bList = ty.singles ? sideBPlayers : sideBPlayers;
           return (
-            <div key={ty.key} className="border border-edge bg-black/20 px-4 py-3">
-              <div className="mb-2 font-mono text-xs font-black uppercase tracking-widest text-volt">
+            <div key={ty.key} className="border border-edge bg-surface-soft px-4 py-3">
+              <div className="mb-2 font-numeric text-xs font-semibold text-volt">
                 {ty.label} · {ty.key}
               </div>
               {ty.singles ? (
@@ -196,7 +212,7 @@ export default function TeamSection({ bundle }: { bundle: TournamentBundle }) {
                     <option value="">{teamAName} 选手…</option>
                     {playerOptions(aList)}
                   </Select>
-                  <span className="font-black text-slate-500">vs</span>
+                  <span className="font-semibold text-muted">vs</span>
                   <Select value={l.b} onChange={(e) => setLineupField(ty.key, 'b', e.target.value)}>
                     <option value="">{teamBName} 选手…</option>
                     {playerOptions(bList)}
@@ -214,7 +230,7 @@ export default function TeamSection({ bundle }: { bundle: TournamentBundle }) {
                       {playerOptions(aList, l.a1 ? [l.a1] : [])}
                     </Select>
                   </div>
-                  <span className="font-black text-slate-500">vs</span>
+                  <span className="font-semibold text-muted">vs</span>
                   <div className="space-y-1.5">
                     <Select value={l.b1} onChange={(e) => setLineupField(ty.key, 'b1', e.target.value)}>
                       <option value="">{teamBName} 选手 1…</option>

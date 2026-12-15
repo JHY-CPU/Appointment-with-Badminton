@@ -1,5 +1,6 @@
 // 站内通知：事件即时创建 + 读取时扫描（提醒类），dedupeKey 防重复
 import { db } from '@/lib/db';
+import { rateLimit } from '@/lib/ratelimit';
 
 export type NotifyType =
   | 'BOOKING_SUCCESS'
@@ -12,7 +13,9 @@ export type NotifyType =
   | 'RECURRING_REVIEWED'
   | 'FRIEND_REQUEST'
   | 'FRIEND_ACCEPTED'
-  | 'DM_NEW';
+  | 'DM_NEW'
+  | 'MEETUP_CANCELLED'
+  | 'FORUM_REPORTED';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -109,9 +112,11 @@ export async function notifyMeetupJoined(params: {
 /**
  * 读取时扫描：
  * - 预约提醒：1 小时内即将开始的预约
- * - 即将上场：正在进行赛事中，用户队伍 READY 的场次
+ * - 即将上场：正在进行赛事中，用户队伍在「当前轮次」已就绪的场次
  */
 export async function scanNotifications(userId: string): Promise<void> {
+  // 扫描要查预约、比赛等多张表，而铃铛红点每 30 秒就会调一次：同一用户一分钟内最多真正扫描一次
+  if (!rateLimit(`notify-scan:${userId}`, 1, 60 * 1000)) return;
   const now = Date.now();
   const in60min = now + 60 * 60 * 1000;
 
@@ -134,7 +139,8 @@ export async function scanNotifications(userId: string): Promise<void> {
     }
   }
 
-  // 2. 即将上场
+  // 2. 即将上场：只提醒「当前轮次」的场次——即该赛事最早还有比赛没打完的那一轮。
+  //    所有 READY 场次都提醒的话，赛程一生成、或前一轮一结束，就会一次弹出好几条。
   const matches = await db.match.findMany({
     where: {
       status: 'READY',
@@ -149,17 +155,30 @@ export async function scanNotifications(userId: string): Promise<void> {
       homeTeam: { select: { name: true } },
       awayTeam: { select: { name: true } },
     },
-    take: 10,
   });
-  for (const m of matches) {
-    await notify({
-      userId,
-      type: 'MATCH_READY',
-      title: '即将上场',
-      body: `赛事「${m.tournament.name}」：${m.homeTeam?.name ?? '待定'} vs ${m.awayTeam?.name ?? '待定'} 已就绪`,
-      link: `/tournaments/${m.tournamentId}`,
-      dedupeKey: `match-ready-${m.id}-${userId}`,
+  if (matches.length > 0) {
+    const ongoing = await db.match.findMany({
+      where: {
+        tournamentId: { in: [...new Set(matches.map((m) => m.tournamentId))] },
+        status: { in: ['READY', 'IN_PROGRESS'] },
+      },
+      select: { tournamentId: true, round: true },
     });
+    const currentRound = new Map<string, number>();
+    for (const m of ongoing) {
+      currentRound.set(m.tournamentId, Math.min(currentRound.get(m.tournamentId) ?? Infinity, m.round));
+    }
+    for (const m of matches) {
+      if (m.round !== currentRound.get(m.tournamentId)) continue;
+      await notify({
+        userId,
+        type: 'MATCH_READY',
+        title: '即将上场',
+        body: `赛事「${m.tournament.name}」：${m.homeTeam?.name ?? '待定'} vs ${m.awayTeam?.name ?? '待定'} 已就绪`,
+        link: `/tournaments/${m.tournamentId}`,
+        dedupeKey: `match-ready-${m.id}-${userId}`,
+      });
+    }
   }
 }
 

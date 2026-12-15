@@ -45,7 +45,7 @@ function CancelAction({
         {busy ? '取消中…' : label}
       </Button>
       {error && (
-        <span className="max-w-[14rem] text-right font-mono text-[10px] leading-4 text-heat">
+        <span className="max-w-[14rem] text-right font-numeric text-xs leading-4 text-heat">
           {error}
         </span>
       )}

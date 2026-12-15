@@ -4,11 +4,13 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/client';
 import { Button, Card, Field, Select, Textarea } from '@/components/ui';
+import { isValidMeetupTime } from '@/lib/meetup';
 
 const SKILL_LEVELS = ['不限', '新手', '进阶', '高手'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
 const HOUR_OPTIONS = Array.from({ length: 15 }, (_, i) => i + 7); // 7..21
+const END_HOUR_OPTIONS = Array.from({ length: 16 }, (_, i) => i + 7); // 7..22
 
 export default function MeetupForm({
   venues,
@@ -34,6 +36,10 @@ export default function MeetupForm({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    if (!isValidMeetupTime(form.startHour, form.endHour)) {
+      setError('结束时间需晚于开始时间');
+      return;
+    }
     setBusy(true);
     try {
       const data = await api<{ id: string }>('/api/meetups', {
@@ -80,7 +86,17 @@ export default function MeetupForm({
 
         <div className="grid grid-cols-3 gap-4">
           <Field label="开始">
-            <Select value={form.startHour} onChange={(e) => setForm((f) => ({ ...f, startHour: Number(e.target.value) }))}>
+            <Select
+              value={form.startHour}
+              onChange={(e) => {
+                const startHour = Number(e.target.value);
+                setForm((f) => ({
+                  ...f,
+                  startHour,
+                  endHour: f.endHour > startHour ? f.endHour : startHour + 1,
+                }));
+              }}
+            >
               {HOUR_OPTIONS.map((h) => (
                 <option key={h} value={h}>
                   {pad(h)}:00
@@ -90,7 +106,7 @@ export default function MeetupForm({
           </Field>
           <Field label="结束">
             <Select value={form.endHour} onChange={(e) => setForm((f) => ({ ...f, endHour: Number(e.target.value) }))}>
-              {HOUR_OPTIONS.filter((h) => h > form.startHour).map((h) => (
+              {END_HOUR_OPTIONS.filter((h) => h > form.startHour).map((h) => (
                 <option key={h} value={h}>
                   {pad(h)}:00
                 </option>

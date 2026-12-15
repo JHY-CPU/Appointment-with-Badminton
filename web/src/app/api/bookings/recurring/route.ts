@@ -1,5 +1,5 @@
 // 周期性预约：申请 → 管理员批准 → 自动生成整学期预约（冲突周自动跳过并记录）
-import { ok, fail } from '@/lib/api';
+import { ok, fail, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import {
@@ -8,15 +8,21 @@ import {
   recurringDatesForWeekday,
 } from '@/lib/booking';
 import { notify } from '@/lib/notify';
+import { rateLimit } from '@/lib/ratelimit';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** 提交周期预约申请 */
-export async function POST(req: Request) {
+async function __POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  // 周期申请会通知全部管理员，限制提交频率防刷
+  if (!rateLimit(`recurring:apply:${user.id}`, 5, 60 * 60 * 1000)) {
+    return fail('申请过于频繁，请稍后再试', 429);
+  }
+
+  const body = await readJson(req) as Record<string, unknown>;
   const venueId = String(body.venueId ?? '');
   const courtNo = Number(body.courtNo);
   const weekday = Number(body.weekday);
@@ -40,6 +46,10 @@ export async function POST(req: Request) {
     return fail(`时段需在 ${pad(venue.openHour)}:00 - ${pad(venue.closeHour)}:00 之间`);
   }
   if (!Number.isInteger(weeks) || weeks < 2 || weeks > 20) return fail('周期次数需为 2-20 周');
+  // 与单次预约同一口径：批准后每周都要走 bookCourt，超长的申请一周也生成不了
+  if (endHour - startHour > venue.maxHoursPerBooking) {
+    return fail(`单次最长预约 ${venue.maxHoursPerBooking} 小时`);
+  }
 
   const dates = recurringDatesForWeekday(weekday, weeks);
   // 周期预约不受散客 14 天窗口限制：最后一周落在学期窗口内即可
@@ -105,3 +115,6 @@ export async function GET() {
     })),
   );
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/lib/client';
-import { Button, Textarea } from '@/components/ui';
+import { Button, Field, Input, Textarea } from '@/components/ui';
 
 /** 回帖表单 */
 export function ReplyForm({ postId }: { postId: string }) {
@@ -86,7 +86,7 @@ export function ReplyDelete({ replyId }: { replyId: string }) {
 
   return (
     <button
-      className="font-mono text-[10px] uppercase tracking-widest text-slate-600 transition-colors hover:text-heat disabled:opacity-40"
+      className="font-numeric text-xs text-muted transition-colors hover:text-heat disabled:opacity-40"
       disabled={busy}
       onClick={async () => {
         if (!confirm('确定删除这条回帖吗？')) return;
@@ -103,5 +103,148 @@ export function ReplyDelete({ replyId }: { replyId: string }) {
     >
       删除
     </button>
+  );
+}
+
+/** 帖子标题与正文；作者/管理员可以就地编辑 */
+export function PostBody({
+  postId,
+  title,
+  content,
+  canEdit,
+  children,
+}: {
+  postId: string;
+  title: string;
+  content: string;
+  canEdit: boolean;
+  children?: React.ReactNode;
+}) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(title);
+  const [draftContent, setDraftContent] = useState(content);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setMsg('');
+    try {
+      await api(`/api/forum/posts/${postId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title: draftTitle.trim(), content: draftContent.trim() }),
+      });
+      setEditing(false);
+      router.refresh();
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : '保存失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (editing) {
+    return (
+      <form onSubmit={save} className="mt-5 space-y-3">
+        <Field label="标题">
+          <Input value={draftTitle} maxLength={80} onChange={(e) => setDraftTitle(e.target.value)} />
+        </Field>
+        <Field label="内容">
+          <Textarea
+            rows={10}
+            value={draftContent}
+            maxLength={5000}
+            onChange={(e) => setDraftContent(e.target.value)}
+          />
+        </Field>
+        {msg && <p className="text-sm text-heat">{msg}</p>}
+        <div className="flex gap-2">
+          <Button type="submit" size="sm" disabled={busy || !draftTitle.trim() || !draftContent.trim()}>
+            {busy ? '保存中…' : '保存修改'}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={busy}>
+            取消
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <>
+      <h1 className="mt-3 text-xl font-semibold leading-snug text-content">{title}</h1>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        {children}
+        {canEdit && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
+            编辑
+          </Button>
+        )}
+      </div>
+      <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-subtle">{content}</div>
+    </>
+  );
+}
+
+/** 管理员：置顶 / 取消置顶 */
+export function PinButton({ postId, pinned }: { postId: string; pinned: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await api(`/api/forum/posts/${postId}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ pinned: !pinned }),
+          });
+          router.refresh();
+        } catch (err) {
+          alert(err instanceof Error ? err.message : '操作失败');
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {pinned ? '取消置顶' : '置顶'}
+    </Button>
+  );
+}
+
+/** 举报帖子：通知全部管理员 */
+export function ReportButton({ postId }: { postId: string }) {
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      disabled={busy}
+      onClick={async () => {
+        const reason = prompt('请简要说明举报原因（如广告、辱骂、人身攻击等）');
+        if (!reason?.trim()) return;
+        setBusy(true);
+        try {
+          await api(`/api/forum/posts/${postId}/report`, {
+            method: 'POST',
+            body: JSON.stringify({ reason }),
+          });
+          alert('已举报，管理员会尽快处理');
+        } catch (err) {
+          alert(err instanceof Error ? err.message : '举报失败');
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      举报
+    </Button>
   );
 }

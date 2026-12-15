@@ -1,4 +1,4 @@
-import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { notifyPostReplied } from '@/lib/notify';
@@ -7,7 +7,7 @@ import { rateLimit } from '@/lib/ratelimit';
 type Params = { params: Promise<{ id: string }> };
 
 /** 回帖 */
-export async function POST(req: Request, { params }: Params) {
+async function __POST(req: Request, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: Params) {
   const post = await db.post.findUnique({ where: { id } });
   if (!post) return fail('帖子不存在', 404);
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const content = String(body.content ?? '').trim();
   if (!content || content.length > 2000) return fail('回帖内容需为 1-2000 字');
 
@@ -49,3 +49,6 @@ export async function POST(req: Request, { params }: Params) {
 
   return ok({ id: reply.id }, 201);
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

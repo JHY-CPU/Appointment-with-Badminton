@@ -22,9 +22,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const entries: MetadataRoute.Sitemap = [
     { url: `${base}/`, lastModified: now, changeFrequency: 'daily', priority: 1 },
+    // 积分榜、讨论区、个人主页带个人信息，robots.txt 里已禁止收录，这里不再提交
     { url: `${base}/venues`, lastModified: now, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${base}/leaderboard`, lastModified: now, changeFrequency: 'daily', priority: 0.8 },
-    { url: `${base}/forum`, lastModified: now, changeFrequency: 'daily', priority: 0.6 },
   ];
 
   try {

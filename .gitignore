@@ -23,8 +23,10 @@ ai/vendor/
 ai/models/
 ai/outputs/
 
-# 视频与媒体（上传原件 + 分析产出）
-media/
+# 视频与媒体（上传原件 + 分析产出）。只忽略根目录与 web/ 下的媒体目录，
+# 不要写成 media/ —— 那会连 web/src/app/api/media/ 路由一起忽略掉。
+/media/
+web/media/
 
 # IDE / 工具配置
 .idea/
@@ -33,3 +35,10 @@ media/
 # misc
 .DS_Store
 *.log
+
+# Local frontend verification (screenshots, browser profiles, database backups)
+.impeccable/review/
+.impeccable/qa/
+.impeccable/*-task.txt
+.impeccable/*-reply.txt
+.taste-skill/

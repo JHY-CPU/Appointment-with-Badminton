@@ -1,12 +1,12 @@
 import { ok, fail } from '@/lib/api';
-import { loadTournamentBundle } from '@/lib/tournament/dto';
+import { loadLiveBundle } from '@/lib/tournament/dto';
 
 type Params = { params: Promise<{ id: string }> };
 
-/** 公开比分墙数据（免登录，轮询用） */
+/** 公开比分墙数据（免登录，轮询用）。只查比赛与分组积分，不加载报名名单等用不到的数据 */
 export async function GET(_req: Request, { params }: Params) {
   const { id } = await params;
-  const bundle = await loadTournamentBundle(id);
+  const bundle = await loadLiveBundle(id);
   if (!bundle) return fail('赛事不存在', 404);
 
   const { matches, standings, tournament } = bundle;

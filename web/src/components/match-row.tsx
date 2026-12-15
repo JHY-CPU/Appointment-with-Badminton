@@ -21,30 +21,31 @@ export function MatchRow({ match }: { match: MatchDTO }) {
         live ? 'border-heat/40' : 'border-edge hover:border-volt/40'
       }`}
     >
-      <div className="w-16 shrink-0 font-mono text-[10px] uppercase leading-4 tracking-widest text-slate-500">
+      <div className="w-16 shrink-0 font-numeric text-xs uppercase leading-4 tracking-widest text-muted">
         <div>{match.courtNo ? `${match.courtNo} 号场` : '待定'}</div>
         {sub && <div>{sub}</div>}
       </div>
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      {/* 放不下时自动换行：窄屏上如果强行挤在一行，队名会被截成一两个字 */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
         <span
-          className={`truncate font-bold ${homeWin ? 'text-volt' : live ? 'text-white' : 'text-slate-200'}`}
+          className={`truncate font-bold ${homeWin ? 'text-volt' : live ? 'text-content' : 'text-content'}`}
         >
           {match.homeName}
         </span>
         <span
-          className={`shrink-0 font-mono text-xs font-bold ${live ? 'score-glow text-volt' : 'text-slate-400'}`}
+          className={`shrink-0 font-numeric text-xs font-bold ${live ? 'score-glow text-volt' : 'text-subtle'}`}
         >
           {score || 'vs'}
         </span>
         <span
-          className={`truncate font-bold ${awayWin ? 'text-volt' : live ? 'text-white' : 'text-slate-200'}`}
+          className={`truncate font-bold ${awayWin ? 'text-volt' : live ? 'text-content' : 'text-content'}`}
         >
           {match.awayName}
         </span>
       </div>
       <span
-        className={`shrink-0 font-mono text-[10px] font-bold uppercase tracking-widest ${
-          live ? 'text-heat' : match.status === 'READY' ? 'text-flash' : 'text-slate-500'
+        className={`shrink-0 font-numeric text-xs font-bold ${
+          live ? 'text-heat' : match.status === 'READY' ? 'text-flash' : 'text-muted'
         }`}
       >
         {live && <span className="live-dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-heat" />}

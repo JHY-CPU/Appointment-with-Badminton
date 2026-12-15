@@ -17,8 +17,22 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      // /api 为内部接口；/account 为个人设置；/share 为分享落地页（不入索引）
-      disallow: ['/api/', '/account/', '/share/'],
+      // /api 为内部接口；/account 为个人设置；/share 为分享落地页（不入索引）；
+      // /users 个人主页、/leaderboard 积分榜、/forum 讨论区带用户昵称等个人信息，不进搜索引擎；
+      // 其余是登录后的私人页面
+      disallow: [
+        '/api/',
+        '/account/',
+        '/share/',
+        '/admin/',
+        '/chat/',
+        '/notifications',
+        '/friends',
+        '/bookings',
+        '/users/',
+        '/leaderboard',
+        '/forum',
+      ],
     },
     sitemap: `${baseUrl()}/sitemap.xml`,
   };

@@ -1,13 +1,17 @@
-import { ok, fail } from '@/lib/api';
+import { ok, fail, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { joinWaitlist, BookingError, myWaitlist } from '@/lib/booking';
+import { rateLimit } from '@/lib/ratelimit';
 
 /** 加入候补 / 查询我的候补 */
-export async function POST(req: Request) {
+async function __POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
+  if (!rateLimit(`waitlist:join:${user.id}`, 20, 60 * 1000)) {
+    return fail('操作过于频繁，请稍后再试', 429);
+  }
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   try {
     const entry = await joinWaitlist({
       userId: user.id,
@@ -29,3 +33,6 @@ export async function GET() {
   if (!user) return fail('请先登录', 401);
   return ok(await myWaitlist(user.id));
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

@@ -1,5 +1,7 @@
-// 学期报告：个人打球数据总结（春季学期 3-7 月，秋季学期 8 月-次年 1 月）
+// 学期报告：个人打球数据总结（春季学期 3-7 月，秋季学期 8 月-次年 2 月）
 import { db } from '@/lib/db';
+import { isFutureSlot, toDateStr } from '@/lib/booking';
+import { meetupEnded } from '@/lib/meetup';
 
 export interface SemesterReport {
   semesterLabel: string;
@@ -15,14 +17,17 @@ export interface SemesterReport {
 
 export function semesterStart(now = new Date()): Date {
   const m = now.getMonth() + 1; // 1-12
-  if (m >= 2 && m <= 7) return new Date(now.getFullYear(), 2, 1); // 春季：3 月 1 日
-  if (m >= 8) return new Date(now.getFullYear(), 8, 1); // 秋季：今年 9 月 1 日
-  return new Date(now.getFullYear() - 1, 8, 1); // 1 月属于上一年的秋季学期
+  if (m >= 3 && m <= 7) return new Date(now.getFullYear(), 2, 1); // 春季：3 月 1 日
+  if (m >= 8) return new Date(now.getFullYear(), 7, 1); // 秋季：今年 8 月 1 日
+  // 1、2 月是寒假，仍属于上一年的秋季学期。
+  // 以前 2 月被算成「今年春季学期」，起点是还没到的 3 月 1 日；8 月的起点则是还没到的 9 月 1 日——
+  // 这两个月里学期报告都是空的。现在任何月份的学期起点都不晚于当前时间。
+  return new Date(now.getFullYear() - 1, 7, 1);
 }
 
 export function semesterLabel(now = new Date()): string {
   const m = now.getMonth() + 1;
-  if (m >= 2 && m <= 7) return `${now.getFullYear()} 春季学期`;
+  if (m >= 3 && m <= 7) return `${now.getFullYear()} 春季学期`;
   if (m >= 8) return `${now.getFullYear()} 秋季学期`;
   return `${now.getFullYear() - 1} 秋季学期`;
 }
@@ -75,12 +80,20 @@ export async function computeSemesterReport(userId: string): Promise<SemesterRep
     .sort((a, b) => a[0] - b[0])
     .map(([, v]) => ({ label: `${v.month}月`, played: v.played, wins: v.wins }));
 
-  // 预约
-  const bookings = await db.booking.findMany({ where: { userId, createdAt: since } });
+  // 预约与约球：只统计本学期内「已经打完」的，按活动发生的日期算，而不是按下单/报名的时间算。
+  // 以前按创建时间筛，还没到未来的预约和约球也会被算进学期总结里
+  const startStr = toDateStr(start);
+  const bookings = (await db.booking.findMany({ where: { userId, date: { gte: startStr } } })).filter(
+    (b) => !isFutureSlot(b.date, b.endHour),
+  );
   const bookingHours = bookings.reduce((s, b) => s + (b.endHour - b.startHour), 0);
 
-  // 约球
-  const meetups = await db.meetupParticipant.count({ where: { userId, createdAt: since } });
+  const meetups = (
+    await db.meetupParticipant.findMany({
+      where: { userId, meetup: { date: { gte: startStr } } },
+      include: { meetup: { select: { date: true, endHour: true } } },
+    })
+  ).filter((p) => meetupEnded(p.meetup.date, p.meetup.endHour)).length;
 
   // 视频分析
   const tasks = await db.analysisTask.findMany({ where: { userId, status: 'DONE', createdAt: since } });

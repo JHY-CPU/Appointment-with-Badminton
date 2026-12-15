@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, withBodyLimit, readJson } from '@/lib/api';
 import { requireTournamentAdmin } from '@/lib/access';
 import {
   applyPoint,
@@ -15,14 +15,14 @@ import type { Side } from '@/lib/scoring/engine';
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function __PATCH(req: NextRequest, { params }: Params) {
   const { id } = await params;
   const match = await db.match.findUnique({ where: { id }, select: { tournamentId: true } });
   if (!match) return fail('比赛不存在', 404);
   const ctx = await requireTournamentAdmin(match.tournamentId);
   if (!ctx) return fail('无权限', 403);
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const op = String(body.op ?? '');
   const side = body.side === 'home' || body.side === 'away' ? (body.side as Side) : null;
 
@@ -56,3 +56,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   const updated = await db.match.findUnique({ where: { id }, include: matchInclude });
   return ok({ match: updated ? toMatchDTO(updated, ctx.tournament.rulesId) : null });
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const PATCH = withBodyLimit(__PATCH);

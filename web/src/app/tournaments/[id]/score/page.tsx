@@ -13,8 +13,8 @@ export default async function ScorePage({ params }: { params: Promise<{ id: stri
   const allowed = !!user && (user.role === 'ADMIN' || bundle.tournament.organizerId === user.id);
   if (!allowed) {
     return (
-      <p className="py-24 text-center font-mono text-sm uppercase tracking-[0.3em] text-slate-500">
-        ⛔ 仅限赛事组织者访问
+      <p className="py-24 text-center font-numeric text-sm text-muted">
+         仅限赛事组织者访问
       </p>
     );
   }

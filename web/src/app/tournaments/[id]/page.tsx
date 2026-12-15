@@ -15,6 +15,7 @@ import {
   formatDateTime,
   knockoutRoundLabel,
 } from '@/lib/labels';
+import { Icon } from '@/components/icons';
 import { Badge, Card, Empty } from '@/components/ui';
 import { MatchRow } from '@/components/match-row';
 import { StandingsTable } from '@/components/standings-table';
@@ -58,12 +59,15 @@ export default async function TournamentDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { id } = await params;
-  const tab = (await searchParams).tab ?? 'overview';
+  const rawTab = (await searchParams).tab;
+  const requestedTab = Array.isArray(rawTab) ? rawTab[0] : rawTab;
+  const tab = requestedTab && TABS.some((item) => item.key === requestedTab) ? requestedTab : 'overview';
   const user = await getCurrentUser();
-  let bundle = await loadTournamentBundle(id);
+  // 公开访问只返回已通过的报名 + 当前用户自己的报名（用于显示「我的报名」状态）
+  let bundle = await loadTournamentBundle(id, { viewerId: user?.id ?? null });
   if (!bundle) notFound();
   const isOrganizer = !!user && (user.role === 'ADMIN' || bundle.tournament.organizerId === user.id);
   // 学号脱敏：仅组织者/管理员加载学号，公开访问默认隐藏该列
@@ -72,6 +76,9 @@ export default async function TournamentDetailPage({
   }
   const t = bundle.tournament;
   const activeRegs = bundle.registrations.filter((r) => r.status !== 'WITHDRAWN');
+  // 报名截止时间已过：报名接口会拒绝，页面上也不该再给报名按钮
+  const deadlinePassed =
+    !!t.registrationDeadline && new Date(t.registrationDeadline).getTime() <= new Date().getTime();
   const myReg = user ? activeRegs.find((r) => r.userId === user.id) : undefined;
   const rules = getRules(t.rulesId);
 
@@ -93,7 +100,7 @@ export default async function TournamentDetailPage({
   const hasDraw = t.format === 'GROUP_KNOCKOUT' && bundle.groups.length > 0;
 
   const tabCount: Record<string, number> = {
-    registrations: activeRegs.length,
+    registrations: bundle.registrationCount,
     schedule: bundle.matches.length,
     analysis: await db.analysisTask.count({ where: { tournamentId: id, status: 'DONE' } }),
   };
@@ -103,14 +110,14 @@ export default async function TournamentDetailPage({
     return (
       <div key={title} className="space-y-4">
         <div className="flex items-center gap-3">
-          <span className="clip-corner-sm bg-volt px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.25em] text-volt-ink">
+          <span className="button-link bg-volt px-2.5 py-1 text-xs font-semibold text-volt-ink">
             {en}
           </span>
-          <h3 className="font-black text-white">{title}</h3>
+          <h3 className="font-semibold text-content">{title}</h3>
         </div>
         {rounds.map((round) => (
           <div key={round}>
-            <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">
+            <div className="mb-1.5 font-numeric text-xs font-bold text-muted">
               {knockout ? knockoutRoundLabel(round, koMin, koMax) : `第 ${round} 轮 · Round ${round}`}
             </div>
             <div className="space-y-1.5">
@@ -126,13 +133,26 @@ export default async function TournamentDetailPage({
     );
   }
 
+  const renderAnnouncement = (a: TournamentBundle['announcements'][number]) => (
+    <div key={a.id} className="rounded-lg bg-surface-soft p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {a.pinned && <Badge color="amber">置顶</Badge>}
+        <span className="font-bold text-content">{a.title}</span>
+        <span className="ml-auto font-numeric text-xs text-muted">
+          {a.authorName} · {formatDateTime(a.createdAt)}
+        </span>
+      </div>
+      <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-subtle">{a.body}</p>
+    </div>
+  );
+
   return (
     <div className="space-y-6">
       {/* 头部 */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="page-heading">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-black tracking-tight text-white">{t.name}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-content">{t.name}</h1>
             <span className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_COLORS[t.status]}`}>
               {t.status === 'IN_PROGRESS' && (
                 <span className="live-dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-heat" />
@@ -140,24 +160,24 @@ export default async function TournamentDetailPage({
               {STATUS_LABELS[t.status]}
             </span>
           </div>
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-400">
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-subtle">
             <Badge>{TYPE_LABELS[t.type]}</Badge>
             <Badge>{FORMAT_LABELS[t.format]}</Badge>
             <Badge color={t.rulesId === 'BWF_15' ? 'green' : 'gray'}>{rulesLabel(t.rulesId)}</Badge>
             <span>
-              组织者 <span className="font-bold text-slate-200">{t.organizerName}</span>
+              组织者 <span className="font-bold text-content">{t.organizerName}</span>
             </span>
-            <span className="font-mono text-xs">
-              📍 {t.venue || '待定'} · {t.courtCount} 片场地
+            <span className="font-numeric text-xs">
+              <Icon name="pin" size={14} className="mr-1 inline" />{t.venue || '待定'} · {t.courtCount} 片场地
             </span>
-            <span className="font-mono text-xs">🕒 {formatDateTime(t.startDate)}</span>
+            <span className="font-numeric text-xs"><Icon name="clock" size={14} className="mr-1 inline" />{formatDateTime(t.startDate)}</span>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {isOrganizer && (
             <Link
               href={`/tournaments/${id}/manage`}
-              className="clip-corner-sm border border-edge bg-white/[0.03] px-4 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+              className="button-link border border-edge bg-surface-muted px-4 py-2 text-xs font-bold text-content transition-colors hover:border-volt/70 hover:text-volt"
             >
               组织者后台
             </Link>
@@ -165,30 +185,30 @@ export default async function TournamentDetailPage({
           {isOrganizer && (
             <Link
               href={`/tournaments/${id}/score`}
-              className="clip-corner-sm bg-volt px-4 py-2 text-xs font-bold text-volt-ink transition-all hover:brightness-110"
+              className="button-link bg-volt px-4 py-2 text-xs font-bold text-volt-ink transition-colors hover:brightness-110"
             >
               记分台 →
             </Link>
           )}
           <Link
             href={`/tournaments/${id}/live`}
-            className="clip-corner-sm border border-heat/40 bg-heat/10 px-4 py-2 text-xs font-bold text-heat transition-colors hover:border-heat hover:bg-heat/20"
+            className="button-link border border-heat/40 bg-heat/10 px-4 py-2 text-xs font-bold text-heat transition-colors hover:border-heat hover:bg-heat/20"
           >
             <span className="live-dot mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-heat" />
             实时比分墙
           </Link>
           <Link
             href={`/share/tournament/${t.id}`}
-            className="clip-corner-sm border border-edge bg-white/[0.03] px-4 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+            className="button-link border border-edge bg-surface-muted px-4 py-2 text-xs font-bold text-content transition-colors hover:border-volt/70 hover:text-volt"
           >
-            🖼 分享卡
+            <Icon name="file" size={15} className="mr-1 inline" />分享卡
           </Link>
           {hasDraw && (
             <Link
               href={`/tournaments/${id}/draw`}
-              className="clip-corner-sm border border-flash/50 bg-flash/10 px-4 py-2 text-xs font-bold text-flash transition-colors hover:bg-flash/20"
+              className="button-link border border-flash/50 bg-flash/10 px-4 py-2 text-xs font-bold text-flash transition-colors hover:bg-flash/20"
             >
-              🎬 抽签仪式
+              <Icon name="grid" size={15} className="mr-1 inline" />抽签结果
             </Link>
           )}
           {hasChampion && <PosterGenerator data={posterData} />}
@@ -197,77 +217,59 @@ export default async function TournamentDetailPage({
 
       {/* 赛事公告：置顶优先、最多展示 3 条 */}
       {bundle.announcements.length > 0 && (
-        <Card className="border-l-2 border-l-amber-400/60">
+        <Card className="border-amber-400/30 bg-amber-400/5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <span className="clip-corner-sm bg-amber-400 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.25em] text-black">
+            <span className="button-link bg-amber-400 px-2.5 py-1 text-xs font-semibold text-on-brand">
               Notice
             </span>
-            <h2 className="text-lg font-black text-white">赛事公告</h2>
+            <h2 className="text-lg font-semibold text-content">赛事公告</h2>
             {bundle.announcements.length > 3 && (
-              <span className="ml-auto font-mono text-xs text-slate-500">
+              <span className="ml-auto font-numeric text-xs text-muted">
                 共 {bundle.announcements.length} 条
               </span>
             )}
           </div>
-          <div className="space-y-3">
-            {bundle.announcements.slice(0, 3).map((a) => (
-              <div key={a.id} className="border-l-2 border-edge pl-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {a.pinned && <Badge color="amber">📌 置顶</Badge>}
-                  <span className="font-bold text-white">{a.title}</span>
-                  <span className="ml-auto font-mono text-xs text-slate-500">
-                    {a.authorName} · {formatDateTime(a.createdAt)}
-                  </span>
-                </div>
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-400">{a.body}</p>
-              </div>
-            ))}
-          </div>
+          <div className="space-y-3">{bundle.announcements.slice(0, 3).map(renderAnnouncement)}</div>
+          {/* 第 4 条起默认折叠，旧公告不再把页面撑长，也不会看不到 */}
+          {bundle.announcements.length > 3 && (
+            <details className="mt-3">
+              <summary className="cursor-pointer font-numeric text-xs font-bold text-muted hover:text-volt">
+                展开其余 {bundle.announcements.length - 3} 条公告
+              </summary>
+              <div className="mt-3 space-y-3">{bundle.announcements.slice(3).map(renderAnnouncement)}</div>
+            </details>
+          )}
         </Card>
       )}
 
-      {/* Tab 导航 */}
-      <div className="flex gap-6 border-b border-edge">
-        {TABS.map((tb) => (
-          <Link
-            key={tb.key}
-            href={`/tournaments/${id}?tab=${tb.key}`}
-            className={`-mb-px border-b-2 pb-2.5 text-sm font-bold transition-colors ${
-              tab === tb.key ? 'border-volt text-volt' : 'border-transparent text-slate-500 hover:text-slate-200'
-            }`}
-          >
-            {tb.label}
-            {tabCount[tb.key] !== undefined && (
-              <span className="ml-1.5 font-mono text-xs text-slate-600">{tabCount[tb.key]}</span>
-            )}
-          </Link>
-        ))}
-      </div>
+      <nav className="task-tabs" aria-label="赛事内容">
+        {TABS.map(tb => <Link key={tb.key} href={`/tournaments/${id}?tab=${tb.key}`} aria-current={tab === tb.key ? 'page' : undefined}>{tb.label}{tabCount[tb.key] !== undefined && <span>{tabCount[tb.key]}</span>}</Link>)}
+      </nav>
 
       {/* Tab 内容 */}
       {tab === 'overview' && (
         <div className="grid gap-5 lg:grid-cols-3">
           <Card className="lg:col-span-2">
-            <h3 className="mb-3 font-black text-white">赛事介绍</h3>
-            <p className="whitespace-pre-wrap text-sm leading-7 text-slate-400">
+            <h3 className="mb-3 font-semibold text-content">赛事介绍</h3>
+            <p className="whitespace-pre-wrap text-sm leading-7 text-subtle">
               {t.description || '组织者还没有填写赛事介绍。'}
             </p>
             <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-3 text-sm">
               <div>
-                <dt className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">报名截止</dt>
-                <dd className="mt-0.5 font-mono text-slate-200">{formatDateTime(t.registrationDeadline)}</dd>
+                <dt className="text-xs font-bold text-muted">报名截止</dt>
+                <dd className="mt-0.5 font-numeric text-content">{formatDateTime(t.registrationDeadline)}</dd>
               </div>
               <div>
-                <dt className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">报名人数</dt>
-                <dd className="mt-0.5 font-mono text-slate-200">
-                  <span className="text-lg font-black text-volt">{activeRegs.length}</span>
-                  <span className="text-slate-500"> / {t.maxPlayers}</span>
+                <dt className="text-xs font-bold text-muted">报名人数</dt>
+                <dd className="mt-0.5 font-numeric text-content">
+                  <span className="text-lg font-semibold text-volt">{bundle.registrationCount}</span>
+                  <span className="text-muted"> / {t.maxPlayers}</span>
                 </dd>
               </div>
               {t.format === 'GROUP_KNOCKOUT' && (
                 <div>
-                  <dt className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">分组方案</dt>
-                  <dd className="mt-0.5 text-slate-200">
+                  <dt className="text-xs font-bold text-muted">分组方案</dt>
+                  <dd className="mt-0.5 text-content">
                     约 {t.groupCount} 组，每组前 {t.advancePerGroup} 名出线
                   </dd>
                 </div>
@@ -275,21 +277,25 @@ export default async function TournamentDetailPage({
             </dl>
           </Card>
           <div className="space-y-4">
-            <Card className="border-l-2 border-l-volt">
-              <h3 className="mb-2 font-black text-white">计分规则 · {rules.name}</h3>
-              <p className="text-sm leading-6 text-slate-400">{rules.description}</p>
+            <Card className="border-volt/25 bg-volt/[0.03]">
+              <h3 className="mb-2 font-semibold text-content">计分规则 · {rules.name}</h3>
+              <p className="text-sm leading-6 text-subtle">{rules.description}</p>
             </Card>
             <Card>
-              <h3 className="mb-2 font-black text-white">报名</h3>
+              <h3 className="mb-2 font-semibold text-content">报名</h3>
               {!user ? (
-                <p className="text-sm text-slate-500">
-                  <Link href="/login" className="font-bold text-volt hover:underline">
+                <p className="text-sm text-muted">
+                  <Link href={`/login?next=${encodeURIComponent(`/tournaments/${id}`)}`} className="font-bold text-volt hover:underline">
                     登录
                   </Link>
                   后即可报名
                 </p>
-              ) : t.status !== 'REGISTRATION' ? (
-                <p className="text-sm text-slate-500">报名未开放</p>
+              ) : t.status !== 'REGISTRATION' || (deadlinePassed && !myReg) ? (
+                <p className="text-sm text-muted">
+                  {t.status !== 'REGISTRATION'
+                    ? '报名未开放'
+                    : `报名已于 ${formatDateTime(t.registrationDeadline)} 截止`}
+                </p>
               ) : (
                 <RegisterButton
                   tournamentId={id}
@@ -299,7 +305,7 @@ export default async function TournamentDetailPage({
                 />
               )}
               {myReg && (
-                <p className="mt-3 font-mono text-xs text-slate-500">
+                <p className="mt-3 font-numeric text-xs text-muted">
                   我的报名：{REG_STATUS_LABELS[myReg.status]}
                   {myReg.teamName && `（${myReg.teamName}）`}
                 </p>
@@ -317,7 +323,7 @@ export default async function TournamentDetailPage({
             <div className="overflow-x-auto">
               <table className="w-full min-w-[480px] text-sm">
                 <thead>
-                  <tr className="border-b border-edge text-left text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+                  <tr className="border-b border-edge text-left text-xs font-bold text-muted">
                     <th className="py-2 pr-3">#</th>
                     <th className="py-2 pr-3">姓名</th>
                     {isOrganizer && <th className="py-2 pr-3">学号</th>}
@@ -329,13 +335,13 @@ export default async function TournamentDetailPage({
                 <tbody>
                   {activeRegs.map((r, i) => (
                     <tr key={r.id} className="border-b border-edge/50">
-                      <td className="py-2 pr-3 font-mono text-slate-600">{String(i + 1).padStart(2, '0')}</td>
-                      <td className="py-2 pr-3 font-bold text-white">{r.name}</td>
+                      <td className="py-2 pr-3 font-numeric text-muted">{String(i + 1).padStart(2, '0')}</td>
+                      <td className="py-2 pr-3 font-bold text-content">{r.name}</td>
                       {isOrganizer && (
-                        <td className="py-2 pr-3 font-mono text-slate-500">{r.studentId || '—'}</td>
+                        <td className="py-2 pr-3 font-numeric text-muted">{r.studentId || '—'}</td>
                       )}
-                      <td className="py-2 pr-3 text-slate-300">{r.teamName || '—'}</td>
-                      <td className="py-2 pr-3 font-mono text-slate-400">{r.seedScore}</td>
+                      <td className="py-2 pr-3 text-subtle">{r.teamName || '—'}</td>
+                      <td className="py-2 pr-3 font-numeric text-subtle">{r.seedScore}</td>
                       <td className="py-2">
                         <Badge color={r.status === 'APPROVED' ? 'green' : 'amber'}>
                           {REG_STATUS_LABELS[r.status]}
@@ -348,7 +354,7 @@ export default async function TournamentDetailPage({
             </div>
           )}
           {isOrganizer && (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-muted">
               审核报名、设置水平分、双打配对请在
               <Link href={`/tournaments/${id}/manage`} className="mx-1 font-bold text-volt hover:underline">
                 组织者后台
@@ -364,14 +370,14 @@ export default async function TournamentDetailPage({
           {bundle.matches.length === 0 && <Empty>赛程尚未生成</Empty>}
           {teamMatches.length > 0 && teamScore && (
             <div className="clip-corner flex flex-wrap items-center justify-center gap-x-6 gap-y-2 border border-volt/40 bg-volt/[0.06] px-6 py-5">
-              <span className="text-2xl font-black text-white">{t.teamAName}</span>
-              <span className="score-glow font-mono text-6xl font-black tabular-nums text-volt">
+              <span className="text-2xl font-semibold text-content">{t.teamAName}</span>
+              <span className="score-glow font-numeric text-6xl font-semibold tabular-nums text-volt">
                 {teamScore.a}
-                <span className="mx-2 text-slate-600">:</span>
+                <span className="mx-2 text-muted">:</span>
                 {teamScore.b}
               </span>
-              <span className="text-2xl font-black text-white">{t.teamBName}</span>
-              <span className="font-mono text-xs text-slate-500">五场三胜 · 先胜三场者夺冠</span>
+              <span className="text-2xl font-semibold text-content">{t.teamBName}</span>
+              <span className="font-numeric text-xs text-muted">五场三胜 · 先胜三场者夺冠</span>
             </div>
           )}
           {groupMatches.length > 0 &&
@@ -380,14 +386,14 @@ export default async function TournamentDetailPage({
           {teamMatches.length > 0 && (
             <div className="space-y-3">
               <div className="flex items-center gap-3">
-                <span className="clip-corner-sm bg-volt px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.25em] text-volt-ink">
+                <span className="button-link bg-volt px-2.5 py-1 text-xs font-semibold text-volt-ink">
                   Team
                 </span>
-                <h3 className="font-black text-white">团体赛五场</h3>
+                <h3 className="font-semibold text-content">团体赛五场</h3>
               </div>
               {teamMatches.map((m) => (
                 <div key={m.id} className="border border-edge bg-panel px-4 py-3">
-                  <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.25em] text-slate-400">
+                  <div className="mb-1.5 font-numeric text-xs font-bold text-subtle">
                     第 {m.round} 场 · {TEAM_ROUND_LABELS[m.round - 1] ?? ''}
                   </div>
                   <MatchRow match={m} />

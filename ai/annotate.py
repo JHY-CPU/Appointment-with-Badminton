@@ -46,6 +46,18 @@ def ffmpeg_available() -> bool:
     return bool(FFMPEG)
 
 
+def frame_time_sec(cap, frame_idx: int, fps: float, last_t: float) -> float:
+    """当前帧的时间戳（秒）。优先用容器记录的真实时间（CAP_PROP_POS_MSEC）：
+    手机录的不定帧率视频里「帧号 ÷ 平均帧率」会越积越偏，而 ffmpeg 剪辑、
+    CAP_PROP_POS_MSEC 定位都按真实时间走。元数据缺失或不单调时回退到帧号推算。
+    """
+    pos_ms = cap.get(cv2.CAP_PROP_POS_MSEC)
+    t = pos_ms / 1000.0 if pos_ms and pos_ms > 0 else 0.0
+    if t > last_t:
+        return t
+    return frame_idx / fps if fps else 0.0
+
+
 def annotated_video_enabled() -> bool:
     """AI_ENABLE_ANNOTATED_VIDEO：默认开启；false/0/no/off 关闭（大小写不敏感）。"""
     raw = os.getenv("AI_ENABLE_ANNOTATED_VIDEO", "").strip().lower()
@@ -226,6 +238,7 @@ def annotate_video(
 
     overlay = np.zeros((height, width, 3), np.uint8)
     frame_idx = 0
+    last_t = -1.0
     trail_lo = trail_hi = 0
     hit_ptr = evt_ptr = label_start = 0
     hits_so_far = 0
@@ -235,7 +248,9 @@ def annotate_video(
             ok, frame = cap.read()
             if not ok:
                 break
-            t_now = frame_idx / fps
+            # 与轨迹点用同一套真实时间戳，标注才和回合片段对得上
+            t_now = frame_time_sec(cap, frame_idx, fps, last_t)
+            last_t = t_now
             if frame.shape[0] != height or frame.shape[1] != width:
                 frame = frame[:height, :width]  # 奇数尺寸裁边，保证与 writer 尺寸一致
 

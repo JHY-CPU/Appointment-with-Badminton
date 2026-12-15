@@ -1,18 +1,19 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail } from '@/lib/api';
+import { ok, fail, withBodyLimit, readJson } from '@/lib/api';
 import { requireTournamentAdmin } from '@/lib/access';
 import { notifyRegistrationReview } from '@/lib/notify';
+import { releaseTeamAfterWithdrawal } from '@/lib/tournament/registration';
 
 type Params = { params: Promise<{ id: string }> };
 
 /** 组织者：审核报名 / 设置水平分 / 移除报名 */
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function __PATCH(req: NextRequest, { params }: Params) {
   const { id: tournamentId } = await params;
   const ctx = await requireTournamentAdmin(tournamentId);
   if (!ctx) return fail('无权限', 403);
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const action = String(body.action ?? '');
   const registrationId = String(body.registrationId ?? '');
   const reg = await db.registration.findUnique({ where: { id: registrationId } });
@@ -38,23 +39,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       if (!['REGISTRATION', 'GROUPING'].includes(ctx.tournament.status)) {
         return fail('赛程已生成，不能移除报名');
       }
-      await db.registration.update({
-        where: { id: reg.id },
-        data: { status: 'WITHDRAWN', teamId: null },
-      });
-      if (reg.teamId) {
-        const activeMembers = await db.registration.count({
-          where: { teamId: reg.teamId, status: { not: 'WITHDRAWN' } },
+      await db.$transaction(async (tx) => {
+        await tx.registration.update({
+          where: { id: reg.id },
+          data: { status: 'WITHDRAWN', teamId: null },
         });
-        // 无其他有效成员时才尝试删队；队伍若已被比赛引用（homeTeamId/awayTeamId）则保留，
-        // 避免破坏已生成的赛程与完赛成绩（队伍仅逻辑退役，不再有有效报名）
-        if (activeMembers === 0) {
-          const referenced = await db.match.count({
-            where: { OR: [{ homeTeamId: reg.teamId }, { awayTeamId: reg.teamId }] },
-          });
-          if (referenced === 0) await db.team.delete({ where: { id: reg.teamId } });
-        }
-      }
+        // 队伍已被比赛引用则保留（避免破坏赛程与成绩）；双打只剩一人则解散，剩余成员回到未配对
+        if (reg.teamId) await releaseTeamAfterWithdrawal(tx, reg.teamId);
+      });
       const tournament = await db.tournament.findUnique({
         where: { id: tournamentId },
         select: { name: true },
@@ -66,6 +58,23 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         approved: false,
       });
       return ok({ status: 'WITHDRAWN' });
+    }
+    case 'unpair': {
+      // 拆对：解除一组双打配对，双方回到未配对状态（赛程生成后不能调整）
+      if (!reg.teamId) return fail('该选手尚未配对');
+      const teamId = reg.teamId;
+      if (!['REGISTRATION', 'GROUPING'].includes(ctx.tournament.status)) {
+        return fail('赛程已生成，不能调整配对');
+      }
+      const referenced = await db.match.count({
+        where: { OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }] },
+      });
+      if (referenced > 0) return fail('该组合已进入赛程，不能拆对');
+      await db.$transaction(async (tx) => {
+        await tx.registration.updateMany({ where: { teamId }, data: { teamId: null } });
+        await tx.team.delete({ where: { id: teamId } });
+      });
+      return ok({ unpaired: true });
     }
     case 'setSeed': {
       const seedScore = Number(body.seedScore ?? 0);
@@ -90,25 +99,33 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 /** 组织者：手动配对双打组合 */
-export async function POST(req: NextRequest, { params }: Params) {
+async function __POST(req: NextRequest, { params }: Params) {
   const { id: tournamentId } = await params;
   const ctx = await requireTournamentAdmin(tournamentId);
   if (!ctx) return fail('无权限', 403);
   if (ctx.tournament.type === 'SINGLES') return fail('单打赛事无需配对');
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const regA = await db.registration.findUnique({
     where: { id: String(body.regAId ?? '') },
-    include: { user: { select: { name: true } } },
+    include: { user: { select: { name: true, gender: true } } },
   });
   const regB = await db.registration.findUnique({
     where: { id: String(body.regBId ?? '') },
-    include: { user: { select: { name: true } } },
+    include: { user: { select: { name: true, gender: true } } },
   });
   if (!regA || !regB || regA.tournamentId !== tournamentId || regB.tournamentId !== tournamentId) {
     return fail('报名记录不存在', 404);
   }
   if (regA.id === regB.id) return fail('不能与自己配对');
+  // 混双必须一男一女（性别未知时放行，与团体赛排阵的口径一致）
+  if (
+    ctx.tournament.type === 'MIXED' &&
+    regA.user.gender !== 'UNKNOWN' &&
+    regA.user.gender === regB.user.gender
+  ) {
+    return fail('混双需要一男一女，不能把两名同性别的选手配对');
+  }
   if (regA.status === 'WITHDRAWN' || regB.status === 'WITHDRAWN') return fail('存在已撤销的报名');
   if (regA.teamId || regB.teamId) return fail('存在已配对的选手，请先撤销其组队');
 
@@ -127,3 +144,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   return ok({ teamId: team.id }, 201);
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const PATCH = withBodyLimit(__PATCH);
+export const POST = withBodyLimit(__POST);

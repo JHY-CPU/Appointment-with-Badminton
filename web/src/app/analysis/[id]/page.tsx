@@ -14,8 +14,8 @@ export default async function AnalysisTaskPage({ params }: { params: Promise<{ i
   const allowed = !!user && (user.id === task.userId || user.role === 'ADMIN' || Boolean(task.tournamentId));
   if (!allowed) {
     return (
-      <p className="py-24 text-center font-mono text-sm uppercase tracking-[0.3em] text-slate-500">
-        ⛔ 仅任务所有者可查看
+      <p className="py-24 text-center font-numeric text-sm text-muted">
+         仅任务所有者可查看
       </p>
     );
   }

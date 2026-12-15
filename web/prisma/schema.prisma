@@ -293,7 +293,7 @@ model WaitlistEntry {
   endHour     Int
   userId      String
   user        User     @relation(fields: [userId], references: [id])
-  status      String   @default("WAITING") // WAITING | FULFILLED | CANCELLED
+  status      String   @default("WAITING") // WAITING | FULFILLED | CANCELLED | EXPIRED（时段开始后自动作废）
   fulfilledBookingId String?
   createdAt   DateTime @default(now())
 
@@ -333,7 +333,7 @@ model Friendship {
   addresseeId  String // 接收申请方
   addressee    User     @relation("FriendshipAddressee", fields: [addresseeId], references: [id])
   pairKey      String   @unique
-  status       String   @default("PENDING") // PENDING | ACCEPTED
+  status       String   @default("PENDING") // PENDING | ACCEPTED | REJECTED（被拒后保留记录，用于再次申请的冷静期）
   requestMessage String @default("") // 好友申请附言
   createdAt    DateTime @default(now())
   respondedAt  DateTime?

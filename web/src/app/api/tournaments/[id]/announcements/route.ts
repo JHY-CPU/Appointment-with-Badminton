@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES, withBodyLimit, readJson } from '@/lib/api';
 import { requireTournamentAdmin } from '@/lib/access';
 import { rateLimit } from '@/lib/ratelimit';
 
@@ -31,7 +31,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
 }
 
 /** 组织者/管理员：发布赛事公告，并给有效报名者写站内通知 */
-export async function POST(req: NextRequest, { params }: Params) {
+async function __POST(req: NextRequest, { params }: Params) {
   const { id: tournamentId } = await params;
   const ctx = await requireTournamentAdmin(tournamentId);
   if (!ctx) return fail('无权限', 403);
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
   if (tooLarge) return tooLarge;
 
-  const payload = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const payload = await readJson(req) as Record<string, unknown>;
   const title = String(payload.title ?? '').trim();
   const body = String(payload.body ?? '').trim();
   const pinned = payload.pinned === true;
@@ -85,3 +85,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   return ok({ id: announcement.id }, 201);
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

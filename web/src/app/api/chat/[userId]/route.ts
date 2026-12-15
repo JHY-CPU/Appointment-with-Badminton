@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { isFriend } from '@/lib/social';
@@ -92,7 +92,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 }
 
 /** 发送文本消息 */
-export async function POST(req: NextRequest, { params }: Params) {
+async function __POST(req: NextRequest, { params }: Params) {
   const { userId: other } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest, { params }: Params) {
   const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
   if (tooLarge) return tooLarge;
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const content = String(body.content ?? '').trim();
   if (!content || content.length > 1000) return fail('消息需为 1-1000 字');
 
@@ -134,3 +134,6 @@ export async function POST(req: NextRequest, { params }: Params) {
 
   return ok({ id: msg.id, image: null }, 201);
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

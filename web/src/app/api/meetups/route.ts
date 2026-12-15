@@ -1,8 +1,8 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
-import { bookableDates } from '@/lib/booking';
+import { bookableDates, toDateStr } from '@/lib/booking';
 import { MEETUP_SKILL_LEVELS, meetupEnded } from '@/lib/meetup';
 import { rateLimit } from '@/lib/ratelimit';
 
@@ -10,7 +10,18 @@ import { rateLimit } from '@/lib/ratelimit';
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const scope = url.searchParams.get('scope') ?? 'all';
+  const now = new Date();
+  const today = toDateStr(now);
   const meetups = await db.meetup.findMany({
+    where:
+      scope === 'upcoming'
+        ? {
+            OR: [
+              { date: { gt: today } },
+              { date: today, endHour: { gt: now.getHours() } },
+            ],
+          }
+        : undefined,
     include: {
       host: { select: { id: true, name: true } },
       venue: { select: { name: true } },
@@ -45,7 +56,7 @@ export async function GET(req: NextRequest) {
 }
 
 /** 发起约球（发起人自动成为第一位参与者） */
-export async function POST(req: Request) {
+async function __POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
 
@@ -56,7 +67,7 @@ export async function POST(req: Request) {
   const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
   if (tooLarge) return tooLarge;
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
 
   const date = String(body.date ?? '');
   const startHour = Number(body.startHour);
@@ -101,3 +112,6 @@ export async function POST(req: Request) {
 
   return ok({ id: meetup.id }, 201);
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

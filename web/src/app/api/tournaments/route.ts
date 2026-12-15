@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { isRulesId, DEFAULT_RULES_ID } from '@/lib/scoring/rules';
 import { rateLimit } from '@/lib/ratelimit';
@@ -9,12 +9,25 @@ const TYPES = ['SINGLES', 'DOUBLES', 'MIXED'];
 const FORMATS = ['ROUND_ROBIN', 'KNOCKOUT', 'GROUP_KNOCKOUT', 'TEAM'];
 
 export async function GET() {
+  const user = await getCurrentUser();
   const tournaments = await db.tournament.findMany({
     include: { organizer: { select: { name: true } }, _count: { select: { registrations: true } } },
     orderBy: { createdAt: 'desc' },
   });
+  // 当前用户已通过报名（或自己组织）的赛事：上传分析视频只能关联自己参加的赛事，前端据此过滤下拉列表
+  const joinedIds = new Set(
+    user
+      ? (
+          await db.registration.findMany({
+            where: { userId: user.id, status: 'APPROVED' },
+            select: { tournamentId: true },
+          })
+        ).map((r) => r.tournamentId)
+      : [],
+  );
   return ok(
     tournaments.map((t) => ({
+      joined: t.organizerId === user?.id || joinedIds.has(t.id),
       id: t.id,
       name: t.name,
       description: t.description,
@@ -34,7 +47,7 @@ export async function GET() {
   );
 }
 
-export async function POST(req: NextRequest) {
+async function __POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
 
@@ -45,7 +58,7 @@ export async function POST(req: NextRequest) {
   const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
   if (tooLarge) return tooLarge;
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const name = String(body.name ?? '').trim();
   const type = String(body.type ?? '');
   const format = String(body.format ?? '');
@@ -91,3 +104,6 @@ export async function POST(req: NextRequest) {
 
   return ok({ id: tournament.id }, 201);
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

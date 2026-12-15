@@ -32,7 +32,7 @@ function utilizationPercent(hours: number, capacity: number): number {
 function UtilizationBar({ pct, flash = false }: { pct: number; flash?: boolean }) {
   const width = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
   return (
-    <div className="h-2 w-full overflow-hidden rounded-sm bg-white/[0.06]">
+    <div className="h-2 w-full overflow-hidden rounded-sm bg-surface-muted">
       <div
         className={`h-full ${flash ? 'bg-flash' : 'bg-volt'}`}
         style={{ width: `${width}%` }}
@@ -44,9 +44,9 @@ function UtilizationBar({ pct, flash = false }: { pct: number; flash?: boolean }
 function SummaryCard({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) {
   return (
     <Card className="p-4">
-      <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">{label}</p>
-      <p className="mt-1 font-mono text-3xl font-black tabular-nums text-white">{value}</p>
-      {sub && <p className="mt-1 font-mono text-[10px] text-slate-500">{sub}</p>}
+      <p className="text-xs font-bold uppercase tracking-[0.22em] text-muted">{label}</p>
+      <p className="mt-1 font-numeric text-3xl font-semibold tabular-nums text-content">{value}</p>
+      {sub && <p className="mt-1 font-numeric text-xs text-muted">{sub}</p>}
     </Card>
   );
 }
@@ -61,8 +61,8 @@ export default async function VenueStatsPage({
   const user = await getCurrentUser();
   if (user?.role !== 'ADMIN') {
     return (
-      <p className="py-24 text-center font-mono text-sm uppercase tracking-[0.3em] text-slate-500">
-        ⛔ 仅管理员可查看
+      <p className="py-24 text-center font-numeric text-sm text-muted">
+         仅管理员可查看
       </p>
     );
   }
@@ -83,17 +83,14 @@ export default async function VenueStatsPage({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">
-              Venue Utilization
-            </p>
             <Badge color="blue">管理员视图</Badge>
           </div>
-          <h1 className="mt-1 text-2xl font-black text-white">
+          <h1 className="mt-1 text-2xl font-semibold text-content">
             {stats.venue.name} · 利用率看板
           </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-subtle">
             统计周期{' '}
-            <span className="font-mono text-slate-300">
+            <span className="font-numeric text-subtle">
               {stats.from} ~ {stats.to}
             </span>
             （{stats.days} 天）· 场地 {stats.courtCount} 片 · 开放 {pad2(stats.openHour)}:00-
@@ -103,14 +100,14 @@ export default async function VenueStatsPage({
         <div className="flex items-center gap-2">
           <Link
             href="/venues/settings"
-            className="clip-corner-sm border border-edge bg-white/[0.03] px-3 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+            className="button-link border border-edge bg-surface-muted px-3 py-2 text-xs font-bold text-content transition-colors hover:border-volt/70 hover:text-volt"
           >
             ⚙ 场馆设置
           </Link>
           {/* 文件下载用原生 <a>（API 路由，非页面导航） */}
           <a
             href={exportHref}
-            className="clip-corner-sm border border-volt/60 bg-volt/10 px-3.5 py-2 text-xs font-bold text-volt transition-colors hover:bg-volt hover:text-volt-ink"
+            className="button-link border border-volt/60 bg-volt/10 px-3.5 py-2 text-xs font-bold text-volt transition-colors hover:bg-volt hover:text-volt-ink"
           >
             ⬇ 导出 Excel
           </a>
@@ -121,11 +118,11 @@ export default async function VenueStatsPage({
       <Card className="p-4">
         <form method="get" className="flex flex-wrap items-end gap-3">
           <label className="block w-40">
-            <span className="mb-1 block text-xs font-semibold text-slate-400">开始日期</span>
+            <span className="mb-1 block text-xs font-semibold text-subtle">开始日期</span>
             <Input type="date" name="from" defaultValue={stats.from} />
           </label>
           <label className="block w-40">
-            <span className="mb-1 block text-xs font-semibold text-slate-400">结束日期</span>
+            <span className="mb-1 block text-xs font-semibold text-subtle">结束日期</span>
             <Input type="date" name="to" defaultValue={stats.to} />
           </label>
           <Button type="submit" variant="primary" size="md">
@@ -133,11 +130,11 @@ export default async function VenueStatsPage({
           </Button>
           <Link
             href={`/venues/${stats.venue.id}/stats`}
-            className="px-2 py-2 text-xs font-bold text-slate-500 transition-colors hover:text-volt"
+            className="px-2 py-2 text-xs font-bold text-muted transition-colors hover:text-volt"
           >
             重置默认 30 天
           </Link>
-          <span className="ml-auto font-mono text-[10px] text-slate-600">
+          <span className="ml-auto font-numeric text-xs text-muted">
             最长 {MAX_RANGE_DAYS} 天 · 非法日期自动回退默认
           </span>
         </form>
@@ -155,8 +152,8 @@ export default async function VenueStatsPage({
           value={
             <>
               {stats.bookedHours}
-              <span className="text-lg text-slate-500"> / {stats.capacityHours}</span>
-              <span className="ml-1 text-base text-slate-500">h</span>
+              <span className="text-lg text-muted"> / {stats.capacityHours}</span>
+              <span className="ml-1 text-base text-muted">h</span>
             </>
           }
           sub={`每日容量 ${stats.courtCount * openSpan} 小时`}
@@ -184,17 +181,17 @@ export default async function VenueStatsPage({
               <div className="max-h-[28rem] space-y-2.5 overflow-y-auto pr-1">
                 {stats.byDate.map((day) => (
                   <div key={day.date} className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 font-mono text-xs text-slate-300">
+                    <span className="w-32 shrink-0 font-numeric text-xs text-subtle">
                       {day.date.slice(5)}{' '}
-                      <span className="text-slate-600">{weekdayOf(day.date)}</span>
+                      <span className="text-muted">{weekdayOf(day.date)}</span>
                     </span>
                     <div className="flex-1">
                       <UtilizationBar pct={day.utilizationPct} />
                     </div>
-                    <span className="w-14 shrink-0 text-right font-mono text-xs tabular-nums text-slate-300">
+                    <span className="w-14 shrink-0 text-right font-numeric text-xs tabular-nums text-subtle">
                       {day.utilizationPct.toFixed(1)}%
                     </span>
-                    <span className="hidden w-24 shrink-0 text-right font-mono text-[10px] text-slate-500 sm:block">
+                    <span className="hidden w-24 shrink-0 text-right font-numeric text-xs text-muted sm:block">
                       {day.hours}h · {day.bookings} 单
                     </span>
                   </div>
@@ -209,7 +206,7 @@ export default async function VenueStatsPage({
               en="By Hour"
               zh="按时段"
               right={
-                <span className="font-mono text-[10px] text-slate-500">
+                <span className="font-numeric text-xs text-muted">
                   {pad2(stats.openHour)}:00 - {pad2(stats.closeHour)}:00
                 </span>
               }
@@ -218,16 +215,16 @@ export default async function VenueStatsPage({
               <div className="space-y-2.5">
                 {stats.byHour.map((slot) => (
                   <div key={slot.hour} className="flex items-center gap-3">
-                    <span className="w-16 shrink-0 font-mono text-xs text-slate-300">
+                    <span className="w-16 shrink-0 font-numeric text-xs text-subtle">
                       {pad2(slot.hour)}:00
                     </span>
                     <div className="flex-1">
                       <UtilizationBar pct={slot.utilizationPct} flash />
                     </div>
-                    <span className="w-14 shrink-0 text-right font-mono text-xs tabular-nums text-slate-300">
+                    <span className="w-14 shrink-0 text-right font-numeric text-xs tabular-nums text-subtle">
                       {slot.utilizationPct.toFixed(1)}%
                     </span>
-                    <span className="hidden w-24 shrink-0 text-right font-mono text-[10px] text-slate-500 sm:block">
+                    <span className="hidden w-24 shrink-0 text-right font-numeric text-xs text-muted sm:block">
                       {slot.bookings} 单 · {slot.hours}h
                     </span>
                   </div>
@@ -243,7 +240,7 @@ export default async function VenueStatsPage({
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
-                    <tr className="border-b border-edge text-left text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+                    <tr className="border-b border-edge text-left text-xs font-bold text-muted">
                       <th className="py-3 pr-3 pl-5">场地</th>
                       <th className="py-3 pr-3">已约小时</th>
                       <th className="py-3 pr-3">预约数</th>
@@ -255,13 +252,13 @@ export default async function VenueStatsPage({
                       const pct = utilizationPercent(court.hours, perCourtCapacity);
                       return (
                         <tr key={court.courtNo} className="border-b border-edge/50">
-                          <td className="py-2.5 pr-3 pl-5 font-mono font-bold text-white">
+                          <td className="py-2.5 pr-3 pl-5 font-numeric font-bold text-content">
                             Court {court.courtNo}
                           </td>
-                          <td className="py-2.5 pr-3 font-mono tabular-nums text-slate-300">
+                          <td className="py-2.5 pr-3 font-numeric tabular-nums text-subtle">
                             {court.hours} / {perCourtCapacity} h
                           </td>
-                          <td className="py-2.5 pr-3 font-mono tabular-nums text-slate-400">
+                          <td className="py-2.5 pr-3 font-numeric tabular-nums text-subtle">
                             {court.bookings}
                           </td>
                           <td className="py-2.5 pr-5">
@@ -269,7 +266,7 @@ export default async function VenueStatsPage({
                               <div className="w-40">
                                 <UtilizationBar pct={pct} />
                               </div>
-                              <span className="w-12 text-right font-mono text-xs tabular-nums text-slate-300">
+                              <span className="w-12 text-right font-numeric text-xs tabular-nums text-subtle">
                                 {pct.toFixed(1)}%
                               </span>
                             </div>
@@ -288,13 +285,13 @@ export default async function VenueStatsPage({
       <div className="flex items-center justify-between">
         <Link
           href={`/venues/${stats.venue.id}`}
-          className="font-mono text-xs text-slate-500 transition-colors hover:text-volt"
+          className="font-numeric text-xs text-muted transition-colors hover:text-volt"
         >
           ← 返回预约看板
         </Link>
         <Link
           href="/venues"
-          className="font-mono text-xs text-slate-500 transition-colors hover:text-volt"
+          className="font-numeric text-xs text-muted transition-colors hover:text-volt"
         >
           全部场馆 →
         </Link>

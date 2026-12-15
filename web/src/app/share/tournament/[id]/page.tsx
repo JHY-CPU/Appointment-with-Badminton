@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { cache } from 'react';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { loadTournamentBundle } from '@/lib/tournament/dto';
@@ -10,13 +11,16 @@ export const dynamic = 'force-dynamic';
 
 type Props = { params: Promise<{ id: string }> };
 
-/** 生成分享卡文案所需的派生数据（列表与 metadata 共用） */
-async function loadShareData(id: string) {
+/**
+ * 生成分享卡文案所需的派生数据。
+ * generateMetadata 与页面各调用一次，用 cache 按请求去重，避免同一请求把整份赛事数据（含逐场回放比分）读两遍。
+ */
+const loadShareData = cache(async (id: string) => {
   const bundle = await loadTournamentBundle(id);
   if (!bundle) return null;
 
   const t = bundle.tournament;
-  const activeRegs = bundle.registrations.filter((r) => r.status !== 'WITHDRAWN');
+  // 公开访问只拿得到已通过的报名名单，人数用接口给的总数（含待审核）
   const finished = bundle.matches.filter((m) => m.status === 'FINISHED' || m.status === 'WALKOVER');
   const poster = getPosterData(bundle, TYPE_LABELS[t.type] ?? '');
   const dateLabel = t.startDate ? new Date(t.startDate).toLocaleDateString('zh-CN') : '待定';
@@ -26,7 +30,7 @@ async function loadShareData(id: string) {
     .concat(` · ${t.venue || '待定'} · ${dateLabel}`);
 
   const stats = [
-    { label: '报名人数', value: String(activeRegs.length) },
+    { label: '报名人数', value: String(bundle.registrationCount) },
     { label: '比赛场次', value: String(bundle.matches.length) },
     { label: '完赛场次', value: String(finished.length) },
     ...(poster.champion ? [{ label: '冠军', value: poster.champion }] : []),
@@ -40,7 +44,7 @@ async function loadShareData(id: string) {
     stats,
     dateLabel,
   };
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -70,15 +74,14 @@ export default async function ShareTournamentPage({ params }: Props) {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Share Card</p>
-          <h1 className="mt-1 text-xl font-black text-white">{data.name} · 分享卡</h1>
-          <p className="mt-1 text-sm leading-6 text-slate-400">
+          <h1 className="mt-1 text-xl font-semibold text-content">{data.name} · 分享卡</h1>
+          <p className="mt-1 text-sm leading-6 text-subtle">
             下载图片发到朋友圈 / 班级群，或复制链接邀请同学围观赛事。
           </p>
         </div>
         <Link
           href={`/tournaments/${id}`}
-          className="clip-corner-sm border border-edge bg-white/[0.03] px-4 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+          className="button-link border border-edge bg-surface-muted px-4 py-2 text-xs font-bold text-content transition-colors hover:border-volt/70 hover:text-volt"
         >
           赛事详情 →
         </Link>
@@ -94,7 +97,7 @@ export default async function ShareTournamentPage({ params }: Props) {
         shareUrlPath={`/share/tournament/${id}`}
       />
 
-      <p className="text-center font-mono text-[10px] leading-4 text-slate-600">
+      <p className="text-center font-numeric text-xs leading-4 text-muted">
         图片由浏览器本地绘制，不会上传服务器；如无法下载，请尝试用 Chrome / Edge 打开本页
       </p>
     </div>

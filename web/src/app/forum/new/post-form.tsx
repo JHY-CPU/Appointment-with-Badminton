@@ -31,8 +31,7 @@ export default function PostForm() {
 
   return (
     <div className="mx-auto max-w-2xl py-4">
-      <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">New Post</p>
-      <h1 className="mb-6 mt-1 text-2xl font-black text-white">发帖</h1>
+      <h1 className="mb-6 mt-1 text-2xl font-semibold text-content">发帖</h1>
       <Card className="p-6">
         <form onSubmit={submit} className="space-y-4">
           <Field label="板块">

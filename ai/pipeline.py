@@ -41,7 +41,7 @@ import cv2
 import numpy as np
 
 # F17：击球类型识别（纯函数）与标注视频生成（cv2 绘制 + ffmpeg 转码）
-from annotate import annotate_video, annotated_video_enabled, ffmpeg_available
+from annotate import annotate_video, annotated_video_enabled, ffmpeg_available, frame_time_sec
 from shots import SHOT_TYPES, build_tactical, classify_shots
 
 
@@ -126,6 +126,7 @@ def track_ball_simple(video_path: str, progress_cb=None) -> list[tuple[float, fl
     frame_idx = 0
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     last_report = 0.0
+    last_t = -1.0  # 上一帧的时间戳（秒），用于判断容器时间戳是否可信
 
     while True:
         ret, frame = cap.read()
@@ -142,7 +143,10 @@ def track_ball_simple(video_path: str, progress_cb=None) -> list[tuple[float, fl
                 (max_width, max(1, int(frame.shape[0] * scale))),
                 interpolation=cv2.INTER_AREA,
             )
-        t = frame_idx / fps
+        # 时间戳取容器记录的真实时间：手机录制的不定帧率视频里「帧号 ÷ 平均帧率」会越积越偏，
+        # 导致回合片段（ffmpeg 按真实时间切）错位；元数据不可靠时 frame_time_sec 会回退到帧号推算。
+        t = frame_time_sec(cap, frame_idx, fps, last_t)
+        last_t = t
 
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         _, th = cv2.threshold(gray, 235, 255, cv2.THRESH_BINARY)

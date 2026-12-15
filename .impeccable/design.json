@@ -1,0 +1,464 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-07T04:12:37.126Z",
+  "title": "Design System: 羽你有约",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "米白纸面",
+        "tonalRamp": [
+          "oklch(15% 0.0024 117.9227)",
+          "oklch(25% 0.0038 117.9227)",
+          "oklch(36% 0.0049 117.9227)",
+          "oklch(48% 0.0054 117.9227)",
+          "oklch(61% 0.0051 117.9227)",
+          "oklch(73% 0.004 117.9227)",
+          "oklch(85% 0.0024 117.9227)",
+          "oklch(95% 0.0008 117.9227)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "纯白面板",
+        "tonalRamp": [
+          "oklch(15% 0 89.8756)",
+          "oklch(25% 0 89.8756)",
+          "oklch(36% 0 89.8756)",
+          "oklch(48% 0 89.8756)",
+          "oklch(61% 0 89.8756)",
+          "oklch(73% 0 89.8756)",
+          "oklch(85% 0 89.8756)",
+          "oklch(95% 0 89.8756)"
+        ]
+      },
+      "panel-2": {
+        "role": "neutral",
+        "displayName": "淡绿面板",
+        "tonalRamp": [
+          "oklch(15% 0.0043 140.5159)",
+          "oklch(25% 0.0068 140.5159)",
+          "oklch(36% 0.0086 140.5159)",
+          "oklch(48% 0.0095 140.5159)",
+          "oklch(61% 0.009 140.5159)",
+          "oklch(73% 0.0072 140.5159)",
+          "oklch(85% 0.0043 140.5159)",
+          "oklch(95% 0.0015 140.5159)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "浅绿边界",
+        "tonalRamp": [
+          "oklch(15% 0.0062 145.4615)",
+          "oklch(25% 0.0097 145.4615)",
+          "oklch(36% 0.0124 145.4615)",
+          "oklch(48% 0.0137 145.4615)",
+          "oklch(61% 0.0129 145.4615)",
+          "oklch(73% 0.0103 145.4615)",
+          "oklch(85% 0.0062 145.4615)",
+          "oklch(95% 0.0021 145.4615)"
+        ]
+      },
+      "volt": {
+        "role": "primary",
+        "displayName": "球场绿",
+        "tonalRamp": [
+          "oklch(15% 0.0408 164.2715)",
+          "oklch(25% 0.0636 164.2715)",
+          "oklch(36% 0.0814 164.2715)",
+          "oklch(48% 0.0898 164.2715)",
+          "oklch(61% 0.0846 164.2715)",
+          "oklch(73% 0.0675 164.2715)",
+          "oklch(85% 0.0408 164.2715)",
+          "oklch(95% 0.0141 164.2715)"
+        ]
+      },
+      "volt-ink": {
+        "role": "neutral",
+        "displayName": "绿底白字",
+        "tonalRamp": [
+          "oklch(15% 0 89.8756)",
+          "oklch(25% 0 89.8756)",
+          "oklch(36% 0 89.8756)",
+          "oklch(48% 0 89.8756)",
+          "oklch(61% 0 89.8756)",
+          "oklch(73% 0 89.8756)",
+          "oklch(85% 0 89.8756)",
+          "oklch(95% 0 89.8756)"
+        ]
+      },
+      "flash": {
+        "role": "secondary",
+        "displayName": "复盘蓝",
+        "tonalRamp": [
+          "oklch(15% 0.0373 226.5462)",
+          "oklch(25% 0.0581 226.5462)",
+          "oklch(36% 0.0744 226.5462)",
+          "oklch(48% 0.0821 226.5462)",
+          "oklch(61% 0.0774 226.5462)",
+          "oklch(73% 0.0617 226.5462)",
+          "oklch(85% 0.0373 226.5462)",
+          "oklch(95% 0.0129 226.5462)"
+        ]
+      },
+      "heat": {
+        "role": "secondary",
+        "displayName": "风险红",
+        "tonalRamp": [
+          "oklch(15% 0.0751 30.8104)",
+          "oklch(25% 0.117 30.8104)",
+          "oklch(36% 0.1498 30.8104)",
+          "oklch(48% 0.1652 30.8104)",
+          "oklch(61% 0.1557 30.8104)",
+          "oklch(73% 0.1242 30.8104)",
+          "oklch(85% 0.0751 30.8104)",
+          "oklch(95% 0.0259 30.8104)"
+        ]
+      },
+      "content": {
+        "role": "neutral",
+        "displayName": "深绿正文",
+        "tonalRamp": [
+          "oklch(15% 0.0164 166.8649)",
+          "oklch(25% 0.0255 166.8649)",
+          "oklch(36% 0.0326 166.8649)",
+          "oklch(48% 0.036 166.8649)",
+          "oklch(61% 0.0339 166.8649)",
+          "oklch(73% 0.0271 166.8649)",
+          "oklch(85% 0.0164 166.8649)",
+          "oklch(95% 0.0056 166.8649)"
+        ]
+      },
+      "subtle": {
+        "role": "neutral",
+        "displayName": "次级绿灰",
+        "tonalRamp": [
+          "oklch(15% 0.0137 164.5284)",
+          "oklch(25% 0.0213 164.5284)",
+          "oklch(36% 0.0273 164.5284)",
+          "oklch(48% 0.0301 164.5284)",
+          "oklch(61% 0.0284 164.5284)",
+          "oklch(73% 0.0226 164.5284)",
+          "oklch(85% 0.0137 164.5284)",
+          "oklch(95% 0.0047 164.5284)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "辅助绿灰",
+        "tonalRamp": [
+          "oklch(15% 0.0107 160.9189)",
+          "oklch(25% 0.0167 160.9189)",
+          "oklch(36% 0.0213 160.9189)",
+          "oklch(48% 0.0235 160.9189)",
+          "oklch(61% 0.0222 160.9189)",
+          "oklch(73% 0.0177 160.9189)",
+          "oklch(85% 0.0107 160.9189)",
+          "oklch(95% 0.0037 160.9189)"
+        ]
+      },
+      "surface-muted": {
+        "role": "neutral",
+        "displayName": "柔绿底面",
+        "tonalRamp": [
+          "oklch(15% 0.0039 128.5599)",
+          "oklch(25% 0.006 128.5599)",
+          "oklch(36% 0.0077 128.5599)",
+          "oklch(48% 0.0085 128.5599)",
+          "oklch(61% 0.008 128.5599)",
+          "oklch(73% 0.0064 128.5599)",
+          "oklch(85% 0.0039 128.5599)",
+          "oklch(95% 0.0013 128.5599)"
+        ]
+      },
+      "surface-soft": {
+        "role": "neutral",
+        "displayName": "浅绿底面",
+        "tonalRamp": [
+          "oklch(15% 0.0031 124.4465)",
+          "oklch(25% 0.0049 124.4465)",
+          "oklch(36% 0.0063 124.4465)",
+          "oklch(48% 0.0069 124.4465)",
+          "oklch(61% 0.0065 124.4465)",
+          "oklch(73% 0.0052 124.4465)",
+          "oklch(85% 0.0031 124.4465)",
+          "oklch(95% 0.0011 124.4465)"
+        ]
+      },
+      "on-brand": {
+        "role": "neutral",
+        "displayName": "品牌白字",
+        "tonalRamp": [
+          "oklch(15% 0 89.8756)",
+          "oklch(25% 0 89.8756)",
+          "oklch(36% 0 89.8756)",
+          "oklch(48% 0 89.8756)",
+          "oklch(61% 0 89.8756)",
+          "oklch(73% 0 89.8756)",
+          "oklch(85% 0 89.8756)",
+          "oklch(95% 0 89.8756)"
+        ]
+      },
+      "amber-300": {
+        "role": "secondary",
+        "displayName": "琥珀文字",
+        "tonalRamp": [
+          "oklch(15% 0.0469 70.2028)",
+          "oklch(25% 0.073 70.2028)",
+          "oklch(36% 0.0934 70.2028)",
+          "oklch(48% 0.103 70.2028)",
+          "oklch(61% 0.0971 70.2028)",
+          "oklch(73% 0.0774 70.2028)",
+          "oklch(85% 0.0469 70.2028)",
+          "oklch(95% 0.0162 70.2028)"
+        ]
+      },
+      "amber-400": {
+        "role": "secondary",
+        "displayName": "提醒琥珀",
+        "tonalRamp": [
+          "oklch(15% 0.0585 76.9057)",
+          "oklch(25% 0.0911 76.9057)",
+          "oklch(36% 0.1166 76.9057)",
+          "oklch(48% 0.1286 76.9057)",
+          "oklch(61% 0.1213 76.9057)",
+          "oklch(73% 0.0967 76.9057)",
+          "oklch(85% 0.0585 76.9057)",
+          "oklch(95% 0.0202 76.9057)"
+        ]
+      },
+      "green-400": {
+        "role": "primary",
+        "displayName": "球场绿兼容别名",
+        "tonalRamp": [
+          "oklch(15% 0.0408 164.2715)",
+          "oklch(25% 0.0636 164.2715)",
+          "oklch(36% 0.0814 164.2715)",
+          "oklch(48% 0.0898 164.2715)",
+          "oklch(61% 0.0846 164.2715)",
+          "oklch(73% 0.0675 164.2715)",
+          "oklch(85% 0.0408 164.2715)",
+          "oklch(95% 0.0141 164.2715)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "页面标题",
+        "purpose": "功能页的主标题，范围来自全局标题选择器。"
+      },
+      "section": {
+        "displayName": "区块标题",
+        "purpose": "页面内的主要任务区块。"
+      },
+      "body": {
+        "displayName": "正文",
+        "purpose": "日常阅读与数据操作的基础文字。"
+      },
+      "label": {
+        "displayName": "字段标签",
+        "purpose": "输入字段名称。"
+      },
+      "meta": {
+        "displayName": "辅助信息",
+        "purpose": "日期、任务说明和次级信息。"
+      },
+      "button": {
+        "displayName": "按钮文字",
+        "purpose": "基础操作控件。"
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog",
+        "value": "0 24px 80px #16372433",
+        "purpose": "弹窗与背景分层。"
+      },
+      {
+        "name": "mobile-menu",
+        "value": "-15px 15px 45px #1d342222",
+        "purpose": "右侧手机菜单浮层。"
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.22,.68,0,1.02)",
+        "purpose": "控件按压及浮层进入。"
+      },
+      {
+        "name": "control-duration",
+        "value": "160ms",
+        "purpose": "按钮、字段、导航状态变化。"
+      },
+      {
+        "name": "dialog-duration",
+        "value": "190ms",
+        "purpose": "共享弹窗进入。"
+      },
+      {
+        "name": "menu-duration",
+        "value": "180ms",
+        "purpose": "手机菜单进入。"
+      },
+      {
+        "name": "court-serve",
+        "value": "1000ms cubic-bezier(.16,1,.3,1)",
+        "purpose": "发球弧线一次性进入；不承担状态信息。"
+      },
+      {
+        "name": "reduced-motion",
+        "value": ".01ms",
+        "purpose": "减少动态效果时压缩动画与过渡，并取消位移反馈。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "tablet",
+        "value": "768px"
+      },
+      {
+        "name": "sidebar",
+        "value": "1024px"
+      },
+      {
+        "name": "wide",
+        "value": "1280px"
+      },
+      {
+        "name": "spacious",
+        "value": "1600px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主要按钮",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "按动作语义使用，尺寸与基础按钮一致。",
+      "html": "<button class=\"ds-button-primary\" type=\"button\">确认预约</button>",
+      "css": ".ds-button-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:7px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;transition:background-color 160ms,color 160ms,border-color 160ms,transform 160ms var(--ease-out,cubic-bezier(.22,.68,0,1.02));background:var(--color-volt,#17694c);color:var(--color-on-brand,#fff)}@media(hover:hover) and (pointer:fine){.ds-button-primary:hover{background:#12553e}}.ds-button-primary:focus-visible{outline:3px solid #72a88c;outline-offset:4px}.ds-button-primary:active{transform:scale(.98)}.ds-button-primary:disabled{opacity:.48;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button-primary{transition:none}.ds-button-primary:active{transform:none}}"
+    },
+    {
+      "name": "蓝色按钮",
+      "kind": "button",
+      "refersTo": "button-flash",
+      "description": "按动作语义使用，尺寸与基础按钮一致。",
+      "html": "<button class=\"ds-button-flash\" type=\"button\">客队 +1</button>",
+      "css": ".ds-button-flash{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:7px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;transition:background-color 160ms,color 160ms,border-color 160ms,transform 160ms var(--ease-out,cubic-bezier(.22,.68,0,1.02));background:var(--color-flash,#27708b);color:var(--color-on-brand,#fff)}@media(hover:hover) and (pointer:fine){.ds-button-flash:hover{background:color-mix(in oklab,var(--color-flash,#27708b) 90%,transparent)}}.ds-button-flash:focus-visible{outline:3px solid #72a88c;outline-offset:4px}.ds-button-flash:active{transform:scale(.98)}.ds-button-flash:disabled{opacity:.48;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button-flash{transition:none}.ds-button-flash:active{transform:none}}"
+    },
+    {
+      "name": "描边按钮",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "按动作语义使用，尺寸与基础按钮一致。",
+      "html": "<button class=\"ds-button-outline\" type=\"button\">取消</button>",
+      "css": ".ds-button-outline{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:7px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;transition:background-color 160ms,color 160ms,border-color 160ms,transform 160ms var(--ease-out,cubic-bezier(.22,.68,0,1.02));background:var(--color-panel,#fff);color:#385844;border-color:var(--color-edge,#dce4dc)}@media(hover:hover) and (pointer:fine){.ds-button-outline:hover{background:#f7f9f1;border-color:#92aa83}}.ds-button-outline:focus-visible{outline:3px solid #72a88c;outline-offset:4px}.ds-button-outline:active{transform:scale(.98)}.ds-button-outline:disabled{opacity:.48;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button-outline{transition:none}.ds-button-outline:active{transform:none}}"
+    },
+    {
+      "name": "幽灵按钮",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "按动作语义使用，尺寸与基础按钮一致。",
+      "html": "<button class=\"ds-button-ghost\" type=\"button\">重置</button>",
+      "css": ".ds-button-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:7px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;transition:background-color 160ms,color 160ms,border-color 160ms,transform 160ms var(--ease-out,cubic-bezier(.22,.68,0,1.02));background:transparent;color:var(--color-subtle,#4b6056)}@media(hover:hover) and (pointer:fine){.ds-button-ghost:hover{background:var(--color-surface-muted,#f0f3ed);color:var(--color-volt,#17694c)}}.ds-button-ghost:focus-visible{outline:3px solid #72a88c;outline-offset:4px}.ds-button-ghost:active{transform:scale(.98)}.ds-button-ghost:disabled{opacity:.48;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button-ghost{transition:none}.ds-button-ghost:active{transform:none}}"
+    },
+    {
+      "name": "危险按钮",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "按动作语义使用，尺寸与基础按钮一致。",
+      "html": "<button class=\"ds-button-danger\" type=\"button\">删除</button>",
+      "css": ".ds-button-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:7px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;transition:background-color 160ms,color 160ms,border-color 160ms,transform 160ms var(--ease-out,cubic-bezier(.22,.68,0,1.02));background:var(--color-heat,#c64735);color:var(--color-on-brand,#fff)}@media(hover:hover) and (pointer:fine){.ds-button-danger:hover{background:color-mix(in oklab,var(--color-heat,#c64735) 90%,transparent)}}.ds-button-danger:focus-visible{outline:3px solid #72a88c;outline-offset:4px}.ds-button-danger:active{transform:scale(.98)}.ds-button-danger:disabled{opacity:.48;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button-danger{transition:none}.ds-button-danger:active{transform:none}}"
+    },
+    {
+      "name": "提醒按钮",
+      "kind": "button",
+      "refersTo": "button-warning",
+      "description": "按动作语义使用，尺寸与基础按钮一致。",
+      "html": "<button class=\"ds-button-warning\" type=\"button\">完赛</button>",
+      "css": ".ds-button-warning{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:7px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;transition:background-color 160ms,color 160ms,border-color 160ms,transform 160ms var(--ease-out,cubic-bezier(.22,.68,0,1.02));background:color-mix(in oklab,var(--color-amber-400,#c28a25) 15%,transparent);color:var(--color-amber-300,#8b5a12)}@media(hover:hover) and (pointer:fine){.ds-button-warning:hover{background:color-mix(in oklab,var(--color-amber-400,#c28a25) 25%,transparent)}}.ds-button-warning:focus-visible{outline:3px solid #72a88c;outline-offset:4px}.ds-button-warning:active{transform:scale(.98)}.ds-button-warning:disabled{opacity:.48;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button-warning{transition:none}.ds-button-warning:active{transform:none}}"
+    },
+    {
+      "name": "表单字段",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "固定标签与浅底字段；手机文字增至16px。",
+      "html": "<label class=\"ds-field-label\" for=\"ds-message\">消息内容</label><input class=\"ds-field\" id=\"ds-message\" placeholder=\"发消息…\" />",
+      "css": ".ds-field-label{display:block;margin-bottom:7px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:13px;font-weight:600;color:#40583f}.ds-field{width:100%;min-height:44px;padding:10px 13px;border:1px solid #d5dfd4;border-radius:7px;background:#fcfdfb;color:var(--color-content,#213a30);font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:14px;line-height:1.5;transition:border-color 160ms,box-shadow 160ms}.ds-field::placeholder{color:#758171}.ds-field:hover{border-color:#bfcdbf}.ds-field:focus{outline:none;border-color:#4e8c67;box-shadow:0 0 0 3px #17694c14}.ds-field:disabled{background:#edf1e9;color:var(--color-muted,#65756c);cursor:not-allowed}@media(max-width:479px){.ds-field{font-size:16px}}"
+    },
+    {
+      "name": "当前导航",
+      "kind": "nav",
+      "refersTo": "nav-active",
+      "description": "淡绿底和深绿文字标识当前区域。",
+      "html": "<a class=\"ds-nav\" href=\"#events\" aria-current=\"page\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 21h8m-4-4v4M7 4h10v5a5 5 0 0 1-10 0V4Z\"/><path d=\"M7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4\"/></svg>赛事中心<span class=\"ds-nav-dot\"></span></a>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:13px;min-height:47px;padding:10px 16px;background:#e9f0df;color:#1b573a;border-radius:8px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:14px;font-weight:700;text-decoration:none;transition:background-color 160ms,color 160ms}.ds-nav-dot{margin-left:auto;width:6px;height:6px;border-radius:50%;background:#367747}.ds-nav:hover{color:#2e623a;background:#f0f4e9}.ds-nav:focus-visible{outline:3px solid #72a88c;outline-offset:4px}"
+    },
+    {
+      "name": "正向状态徽章",
+      "kind": "chip",
+      "refersTo": "badge-green",
+      "description": "展示报名或审核状态，非交互控件。",
+      "html": "<span class=\"ds-badge\">报名中</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:4px 9px;border-radius:5px;font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:12px;font-weight:550;line-height:1.5;background:color-mix(in oklab,var(--color-volt,#17694c) 15%,transparent);color:var(--color-volt,#17694c)}"
+    },
+    {
+      "name": "内容面板",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "以边框区分内容单元，静止时无投影。",
+      "html": "<section class=\"ds-card\"><h2 class=\"ds-card-title\">赛事介绍</h2><p class=\"ds-card-copy\">查看赛事规则、报名时间与参赛安排。</p></section>",
+      "css": ".ds-card{padding:24px;border:1px solid var(--color-edge,#dce4dc);border-radius:12px;background:var(--color-panel,#fff);color:var(--color-content,#213a30);font-family:var(--font-ui,\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",system-ui,sans-serif);font-size:14px;line-height:1.65}.ds-card-title{margin:0 0 12px;font-size:19px;font-weight:700;letter-spacing:-.025em}.ds-card-copy{margin:0;color:var(--color-subtle,#4b6056)}@media(max-width:479px){.ds-card{padding:20px}.ds-card-title{font-size:17px}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "校园球场工作空间",
+    "overview": "以球场绿、米白纸面和清晰场地线建立识别度。颜色和几何来自羽毛球场，页面结构由预约、比赛、交流和复盘的实际任务决定。\n\n这是供用户持续操作的界面：中文使用本机无衬线字体，数字对齐，列表与表格保留信息密度。品牌表达集中在色彩、球场几何和短暂发球弧线，常用控件保持熟悉。",
+    "keyCharacteristics": [
+      "球场绿主操作，纸白与淡绿承载内容。",
+      "中文界面与等宽数字特性共用本机字体。",
+      "同一控件系统，按任务使用目录、表格、记分面板或消息区域。",
+      "触控、键盘和减少动态效果偏好均属于基础体验。"
+    ],
+    "rules": [
+      {
+        "name": "Action Color",
+        "body": "球场绿用于主要操作、当前选择与正向状态；蓝色区分次要数据或记分另一方，红色表示风险与失败。状态同时提供文字。",
+        "section": "colors"
+      },
+      {
+        "name": "Numeric Alignment",
+        "body": "比分、日期、人数、胜率和表格数字使用等宽数字特性，不为营造技术感改用等宽字体。",
+        "section": "typography"
+      },
+      {
+        "name": "Flat Surface",
+        "body": "静止内容面板以边框和底色分层；明显的柔和阴影只服务弹窗与浮层。",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "复用已有颜色、按钮和表单字段，保留清楚的动作名称与状态文字。",
+      "按任务组织信息：赛事用日期目录，预约用时段表，比赛用比分与操作，聊天用独立消息区。",
+      "在小屏上让操作和正文换行，宽表格在自身容器滚动。",
+      "保留键盘焦点、触控尺寸、错误恢复入口和减少动态效果支持。"
+    ],
+    "donts": [
+      "不要编造参赛人数、成绩、场地照片或统计数据来填充页面。",
+      "不要把场地几何扩展为每页的装饰背景，或让动效阻挡日常操作。",
+      "不要将当前页面的特殊构图强制套用到全站。",
+      "不要用emoji替代导航和操作图标；聊天内容与真实成就记录中的emoji保留其内容意义。"
+    ]
+  }
+}

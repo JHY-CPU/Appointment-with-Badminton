@@ -1,5 +1,5 @@
 // 赛事数据装配：一次性加载赛事全部数据并序列化为 UI 友好的 DTO
-import type { Prisma } from '@prisma/client';
+import type { Prisma, Tournament } from '@prisma/client';
 import { db } from '@/lib/db';
 import { getRules } from '@/lib/scoring/rules';
 import { parseScoreLog, replayMatch, type MatchSnapshot, type Side } from '@/lib/scoring/engine';
@@ -39,6 +39,9 @@ export interface TeamDTO {
   seedScore: number;
   groupId: string | null;
   players: string[];
+  /** 队员用户 id（单人队伍没有 player2）：排阵回填、按参赛人筛选比赛用 */
+  player1Id: string | null;
+  player2Id: string | null;
 }
 
 export interface RegistrationDTO {
@@ -93,11 +96,15 @@ export interface TournamentBundle {
     createdAt: string;
   };
   registrations: RegistrationDTO[];
+  /** 有效报名总数（含待审核）：公开页面只展示已通过的名单，人数仍按全部有效报名统计 */
+  registrationCount: number;
   teams: TeamDTO[];
   groups: { id: string; name: string }[];
   matches: MatchDTO[];
   standings: GroupStandingsDTO[];
   announcements: AnnouncementDTO[];
+  /** 当前访问者与赛事的关系（仅传入 viewerId 时存在） */
+  viewer?: { id: string; registered: boolean; teamIds: string[] };
 }
 
 export const matchInclude = {
@@ -136,6 +143,31 @@ export function toMatchDTO(m: MatchRow, rulesId: string): MatchDTO {
       winner: snap.winner,
       intervalDue: snap.intervalDue,
     },
+  };
+}
+
+/** 赛事基础信息；organizerName 单独传，因为比分墙的精简查询不带组织者关联 */
+function toTournamentDTO(t: Tournament, organizerName: string): TournamentBundle['tournament'] {
+  return {
+    id: t.id,
+    name: t.name,
+    description: t.description,
+    type: t.type,
+    format: t.format,
+    rulesId: t.rulesId,
+    venue: t.venue,
+    courtCount: t.courtCount,
+    maxPlayers: t.maxPlayers,
+    groupCount: t.groupCount,
+    advancePerGroup: t.advancePerGroup,
+    teamAName: t.teamAName,
+    teamBName: t.teamBName,
+    status: t.status,
+    startDate: t.startDate?.toISOString() ?? null,
+    registrationDeadline: t.registrationDeadline?.toISOString() ?? null,
+    organizerId: t.organizerId,
+    organizerName,
+    createdAt: t.createdAt.toISOString(),
   };
 }
 
@@ -210,14 +242,20 @@ export function computeGroupStandings(
 }
 
 export interface LoadTournamentBundleOptions {
-  /** 是否返回学号等敏感信息（仅组织者/管理员需要时开启，默认脱敏） */
+  /** 是否返回学号等敏感信息（仅组织者/管理员需要时开启，默认脱敏）；同时返回全部报名 */
   includeStudentIds?: boolean;
+  /** 当前访问者；未登录传 null。默认只返回已通过的报名和访问者自己的报名 */
+  viewerId?: string | null;
+  /** 是否返回全部报名（含待审核/已撤销），仅组织者/管理员开启 */
+  fullRegistrations?: boolean;
 }
 
 /**
  * 加载赛事完整数据。
  * 默认对学号脱敏（studentId / partnerStudentId 置 null），只有组织者/管理员
  * 明确需要时才传 includeStudentIds: true，避免公开页面/接口泄露隐私。
+ * 报名名单同理：待审核的报名只对组织者可见，公开访问只返回已通过的报名
+ * （外加访问者自己的报名，用于显示「我的报名」状态）。
  */
 export async function loadTournamentBundle(
   id: string,
@@ -234,8 +272,8 @@ export async function loadTournamentBundle(
       },
       teams: {
         include: {
-          player1: { select: { name: true } },
-          player2: { select: { name: true } },
+          player1: { select: { id: true, name: true } },
+          player2: { select: { id: true, name: true } },
         },
         orderBy: { seed: 'asc' as const },
       },
@@ -253,7 +291,15 @@ export async function loadTournamentBundle(
   });
   if (!t) return null;
 
-  const registrations: RegistrationDTO[] = t.registrations.map((r) => ({
+  const showAll = includeStudentIds || opts.fullRegistrations === true;
+  const viewerId = opts.viewerId ?? null;
+  // 公开访问：只暴露已通过的报名；访问者自己的报名保留，用于显示审核状态
+  const visibleRegistrations = showAll
+    ? t.registrations
+    : t.registrations.filter((r) => r.status === 'APPROVED' || r.userId === viewerId);
+  const registrationCount = t.registrations.filter((r) => r.status !== 'WITHDRAWN').length;
+
+  const registrations: RegistrationDTO[] = visibleRegistrations.map((r) => ({
     id: r.id,
     userId: r.userId,
     name: r.user.name,
@@ -273,7 +319,19 @@ export async function loadTournamentBundle(
     seedScore: tm.seedScore,
     groupId: tm.groupId,
     players: [tm.player1?.name, tm.player2?.name].filter((n): n is string => Boolean(n)),
+    player1Id: tm.player1Id,
+    player2Id: tm.player2Id,
   }));
+
+  const viewer = viewerId
+    ? {
+        id: viewerId,
+        registered: visibleRegistrations.some((r) => r.userId === viewerId),
+        teamIds: t.teams
+          .filter((tm) => tm.player1Id === viewerId || tm.player2Id === viewerId)
+          .map((tm) => tm.id),
+      }
+    : undefined;
 
   const matches = t.matches.map((m) => toMatchDTO(m, t.rulesId));
 
@@ -294,32 +352,52 @@ export async function loadTournamentBundle(
   }));
 
   return {
-    tournament: {
-      id: t.id,
-      name: t.name,
-      description: t.description,
-      type: t.type,
-      format: t.format,
-      rulesId: t.rulesId,
-      venue: t.venue,
-      courtCount: t.courtCount,
-      maxPlayers: t.maxPlayers,
-      groupCount: t.groupCount,
-      advancePerGroup: t.advancePerGroup,
-      teamAName: t.teamAName,
-      teamBName: t.teamBName,
-      status: t.status,
-      startDate: t.startDate?.toISOString() ?? null,
-      registrationDeadline: t.registrationDeadline?.toISOString() ?? null,
-      organizerId: t.organizerId,
-      organizerName: t.organizer.name,
-      createdAt: t.createdAt.toISOString(),
-    },
+    tournament: toTournamentDTO(t, t.organizer.name),
     registrations,
+    registrationCount,
     teams,
+    ...(viewer ? { viewer } : {}),
     groups: t.groups.map((g) => ({ id: g.id, name: g.name })),
     matches,
     standings,
     announcements,
+  };
+}
+
+/** 比分墙用的精简数据：不含报名名单、公告 */
+export interface LiveBundle {
+  tournament: TournamentBundle['tournament'];
+  matches: MatchDTO[];
+  standings: GroupStandingsDTO[];
+}
+
+/**
+ * 比分墙数据。这个接口每 5 秒被每位观众轮询一次，只查询比赛与分组
+ * （不加载报名名单、公告），减轻数据库与序列化开销。
+ */
+export async function loadLiveBundle(id: string): Promise<LiveBundle | null> {
+  const t = await db.tournament.findUnique({
+    where: { id },
+    include: {
+      groups: {
+        include: { teams: { select: { id: true, seed: true, name: true } } },
+        orderBy: { name: 'asc' as const },
+      },
+      matches: {
+        include: matchInclude,
+        orderBy: [{ round: 'asc' as const }, { matchIndex: 'asc' as const }],
+      },
+    },
+  });
+  if (!t) return null;
+  return {
+    tournament: toTournamentDTO(t, ''),
+    matches: t.matches.map((m) => toMatchDTO(m, t.rulesId)),
+    standings: computeGroupStandings(
+      t.format,
+      t.groups.map((g) => ({ id: g.id, name: g.name, teams: g.teams })),
+      t.matches,
+      t.rulesId,
+    ),
   };
 }

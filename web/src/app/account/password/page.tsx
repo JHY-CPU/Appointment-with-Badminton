@@ -14,9 +14,8 @@ export default async function AccountPasswordPage() {
   return (
     <div className="mx-auto max-w-sm py-14">
       <div className="mb-6">
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Account Security</p>
-        <h1 className="mt-1 text-2xl font-black text-white">修改密码</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-400">
+        <h1 className="mt-1 text-2xl font-semibold text-content">修改密码</h1>
+        <p className="mt-2 text-sm leading-6 text-subtle">
           修改成功后当前设备自动保持登录，其它设备的旧会话会立即失效、需重新登录；也可点击下方「退出所有设备」让当前设备一并退出。
         </p>
       </div>

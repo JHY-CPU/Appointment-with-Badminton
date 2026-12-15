@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/client';
-import { Button, Card, Field, Input } from '@/components/ui';
+import { BrandMark, Icon } from '@/components/icons';
+import CourtGraphic from '@/components/court-graphic';
+import { Button, Field, Input } from '@/components/ui';
 
 export default function LoginForm({ next }: { next: string }) {
   const router = useRouter();
@@ -31,29 +33,31 @@ export default function LoginForm({ next }: { next: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-sm py-14">
-      <Card className="p-7">
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Player Access</p>
-        <h1 className="mb-6 mt-1 text-2xl font-black text-white">登录</h1>
-        <form onSubmit={submit} className="space-y-4">
+    <div className="auth-layout">
+      <div className="auth-story"><BrandMark className="brand-symbol" /><div><h2>有球打。<br />也有朋友在。</h2><p>从第一拍开始，让热爱成为日常。<br />赛事、约球、复盘，记录你在球场的每一步。</p></div><CourtGraphic className="auth-court" /></div>
+      <div className="auth-panel"><h1>欢迎回到球场</h1><p>登录后，继续你的比赛与约球。</p>
+        <form onSubmit={submit} aria-busy={busy} className="space-y-4">
           <Field label="邮箱 / 学号">
-            <Input value={account} onChange={(e) => setAccount(e.target.value)} placeholder="email 或学号" required />
+            <Input autoComplete="username" value={account} onChange={(e) => setAccount(e.target.value)} placeholder="email 或学号" required />
           </Field>
           <Field label="密码">
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           </Field>
-          {error && <p className="border border-heat/30 bg-heat/10 px-3 py-2 text-sm text-heat">{error}</p>}
+          {error && <p role="alert" className="rounded-lg border border-heat/30 bg-heat/10 px-3 py-2 text-sm text-heat">{error}</p>}
           <Button type="submit" className="w-full !py-3" disabled={busy}>
-            {busy ? '登录中…' : '上场 →'}
+            {busy ? '登录中…' : <>登录，回到球场<Icon name="arrow" size={16} /></>}
           </Button>
         </form>
-        <p className="mt-5 text-center text-sm text-slate-500">
+        <p className="auth-switch">
           还没有账号？
           <Link href="/register" className="font-bold text-volt hover:underline">
             立即注册
           </Link>
         </p>
-      </Card>
+        <p className="mt-3 text-center font-numeric text-xs text-muted">
+          忘记密码？请联系校园管理员重置
+        </p>
+      </div>
     </div>
   );
 }

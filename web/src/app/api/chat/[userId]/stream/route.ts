@@ -2,7 +2,7 @@
 // - 同实例新消息经 EventEmitter 秒达
 // - 每 5 秒兜底轮询一次数据库（跨实例/事件丢失场景）
 // - 25 秒心跳保活
-import { ok, fail } from '@/lib/api';
+import { fail } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { isFriend } from '@/lib/social';

@@ -1,15 +1,18 @@
 'use client';
 
 /**
- * F3.1 分享卡：在浏览器端用 Canvas 绘制 1080×1350 的深色分享图。
+ * F3.1 分享卡：在浏览器端用 Canvas 绘制 1080×1350 的校园球场分享图。
  *
  * 为什么用 Canvas 而不是服务端生成 og:image：
  * - 本仓库没有中文字体资产（ttf/otf），服务端 ImageResponse 无法嵌入中文字体，
  *   生成出来的中文会缺字/方框；客户端 Canvas 可直接使用浏览器系统字体
  *   （Windows 的 Microsoft YaHei、macOS 的 PingFang SC）。
  * - 因此分享图由前端实时绘制 + 下载 PNG，og:image 不指向本图。
+ *
+ * 展示时把画布导出成 <img>：微信 / QQ 的内置浏览器会忽略 a[download]，但可以长按 <img>
+ * 保存图片；长按 <canvas> 没有「保存图片」。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card } from '@/components/ui';
 
 export interface ShareCardStat {
@@ -24,7 +27,7 @@ export interface ShareCardProps {
   subtitle?: string;
   /** 右上角状态徽标（如「报名中」「总榜」） */
   badge?: string;
-  /** 统计数字（1~4 个，渲染为切角卡片网格） */
+  /** 统计数字（1~4 个） */
   stats: ShareCardStat[];
   /** 底部日期/补充说明 */
   footer?: string;
@@ -36,9 +39,9 @@ export interface ShareCardProps {
 
 const CARD_W = 1080;
 const CARD_H = 1350;
-/** 与全站主题一致：ink 深色底 + volt 荧光绿强调色 */
-const INK = '#0a0e13';
-const VOLT = '#c6f542';
+/** 与全站主题一致：米白底色 + 球场绿强调色 */
+const INK = '#f5f6f2';
+const VOLT = '#17694c';
 const FONT = '"Microsoft YaHei", "PingFang SC", sans-serif';
 
 /** 切角矩形路径（运动感切片，等价于 CSS .clip-corner） */
@@ -51,11 +54,17 @@ function cutRect(
   cut = 20,
 ) {
   ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(x + w - cut, y);
-  ctx.lineTo(x + w, y + cut);
-  ctx.lineTo(x + w, y + h);
-  ctx.lineTo(x, y + h);
+  const r = Math.min(cut, 16);
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  // 旧内核（Chrome < 99、Safari / iOS < 16）没有 roundRect：手绘圆角，避免绘制抛错让整页进入错误边界
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
 
@@ -92,21 +101,26 @@ function wrapText(
   return lines;
 }
 
-/** 单行文字自适应字号（长文本逐步缩小，避免溢出卡片） */
-function fitFontSize(
+/** 单行文字自适应字号（长文本逐步缩小，避免溢出卡片）；缩到最小字号仍放不下时截断加省略号 */
+function fitText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
   baseSize: number,
   minSize = 26,
-): number {
+): { size: number; text: string } {
   let size = baseSize;
   ctx.font = `900 ${size}px ${FONT}`;
   while (size > minSize && ctx.measureText(text).width > maxWidth) {
     size -= 4;
     ctx.font = `900 ${size}px ${FONT}`;
   }
-  return size;
+  if (ctx.measureText(text).width <= maxWidth) return { size, text };
+  const kept = Array.from(text);
+  while (kept.length > 1 && ctx.measureText(`${kept.join('')}…`).width > maxWidth) {
+    kept.pop();
+  }
+  return { size, text: `${kept.join('')}…` };
 }
 
 interface ShareCardContent {
@@ -125,85 +139,35 @@ function drawShareCard(canvas: HTMLCanvasElement, content: ShareCardContent) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
 
-  // ---- 背景：深色渐变 + 球场网格 ----
-  const bg = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-  bg.addColorStop(0, INK);
-  bg.addColorStop(0.55, '#0c131b');
-  bg.addColorStop(1, '#0a1410');
-  ctx.fillStyle = bg;
+  // Cream paper and actual badminton court geometry, shared with the app.
+  ctx.fillStyle = INK;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
-
-  ctx.strokeStyle = 'rgba(255,255,255,0.035)';
-  ctx.lineWidth = 1;
-  for (let x = 0; x <= CARD_W; x += 60) {
-    ctx.beginPath();
-    ctx.moveTo(x + 0.5, 0);
-    ctx.lineTo(x + 0.5, CARD_H);
-    ctx.stroke();
-  }
-  for (let y = 0; y <= CARD_H; y += 60) {
-    ctx.beginPath();
-    ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(CARD_W, y + 0.5);
-    ctx.stroke();
-  }
-
-  // 右上角 volt 光斑
-  const glow = ctx.createRadialGradient(CARD_W - 180, 140, 30, CARD_W - 180, 140, 460);
-  glow.addColorStop(0, 'rgba(198,245,66,0.20)');
-  glow.addColorStop(1, 'rgba(198,245,66,0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(CARD_W - 660, 0, 660, 660);
-
-  // 右下角球场线装饰（旋转的球场轮廓，低透明度）
+  ctx.fillStyle = '#e8eddc';
+  ctx.fillRect(0, 0, CARD_W, 185);
   ctx.save();
-  ctx.translate(CARD_W - 110, 1010);
-  ctx.rotate(-0.2);
-  ctx.strokeStyle = 'rgba(198,245,66,0.10)';
-  ctx.lineWidth = 4;
-  const courtW = 780;
-  const courtH = 540;
-  ctx.strokeRect(-courtW, -courtH / 2, courtW, courtH);
-  // 球网
-  ctx.beginPath();
-  ctx.moveTo(0, -courtH / 2);
-  ctx.lineTo(0, courtH / 2);
-  ctx.stroke();
-  // 前发球线
-  for (const sx of [-courtW * 0.24, courtW * 0.24]) {
-    ctx.beginPath();
-    ctx.moveTo(sx, -courtH / 2);
-    ctx.lineTo(sx, courtH / 2);
-    ctx.stroke();
-  }
-  // 双打后发球线
-  for (const sx of [-courtW * 0.86, courtW * 0.86]) {
-    ctx.beginPath();
-    ctx.moveTo(sx, -courtH / 2);
-    ctx.lineTo(sx, courtH / 2);
-    ctx.stroke();
-  }
+  ctx.translate(800, 940);
+  ctx.rotate(-0.16);
+  ctx.strokeStyle = '#d5dfce';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(-400, -220, 600, 420);
+  ctx.beginPath(); ctx.moveTo(-400, -10); ctx.lineTo(200, -10);
+  ctx.moveTo(-350, -220); ctx.lineTo(-350, 200);
+  ctx.moveTo(150, -220); ctx.lineTo(150, 200); ctx.stroke();
   ctx.restore();
-
-  // 左侧 volt 能量轨 + 顶部切角装饰
-  ctx.fillStyle = VOLT;
-  ctx.fillRect(0, 0, 12, CARD_H);
-  ctx.fillStyle = 'rgba(198,245,66,0.5)';
-  ctx.fillRect(24, 0, 4, 320);
 
   // ---- 顶部品牌 ----
   ctx.fillStyle = VOLT;
   cutRect(ctx, 90, 92, 36, 36, 10);
   ctx.fill();
-  ctx.fillStyle = '#0a0e13';
+  ctx.fillStyle = '#ffffff';
   ctx.font = `900 22px ${FONT}`;
   ctx.textAlign = 'center';
   ctx.fillText('羽', 108, 118);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#213a30';
   ctx.font = `900 30px ${FONT}`;
   ctx.fillText('羽你有约', 144, 122);
-  ctx.fillStyle = 'rgba(198,245,66,0.85)';
+  ctx.fillStyle = '#17694c';
   ctx.font = `bold 17px ${FONT}`;
   ctx.fillText('CAMPUS BADMINTON', 144, 150);
 
@@ -215,14 +179,14 @@ function drawShareCard(canvas: HTMLCanvasElement, content: ShareCardContent) {
     ctx.fillStyle = VOLT;
     cutRect(ctx, badgeX, 96, badgeW, 52, 14);
     ctx.fill();
-    ctx.fillStyle = '#131a02';
+    ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.fillText(content.badge, badgeX + badgeW / 2, 132);
     ctx.textAlign = 'left';
   }
 
   // ---- 标题（最多两行） ----
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = '#213a30';
   ctx.font = `bold 76px ${FONT}`;
   const titleLines = wrapText(ctx, content.title || '羽你有约', 900, 2);
   let baseline = 300;
@@ -235,7 +199,7 @@ function drawShareCard(canvas: HTMLCanvasElement, content: ShareCardContent) {
   // ---- 副标题 ----
   if (content.subtitle) {
     const subY = baseline + 58;
-    ctx.fillStyle = 'rgba(233,238,244,0.58)';
+    ctx.fillStyle = '#65756c';
     ctx.font = `bold 30px ${FONT}`;
     const subLines = wrapText(ctx, content.subtitle, 900, 2);
     subLines.forEach((line, i) => ctx.fillText(line, 90, subY + i * 44));
@@ -247,7 +211,7 @@ function drawShareCard(canvas: HTMLCanvasElement, content: ShareCardContent) {
   ctx.fillStyle = VOLT;
   cutRect(ctx, 90, dividerY, 150, 10, 4);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.fillStyle = '#dce4dc';
   ctx.fillRect(250, dividerY + 4, 740, 2);
 
   // ---- 统计网格（1~4 个数字） ----
@@ -270,55 +234,46 @@ function drawShareCard(canvas: HTMLCanvasElement, content: ShareCardContent) {
       const x = 90 + col * (cardW + gap);
       const y = statsTop + row * (cardH + gap);
 
-      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fillStyle = '#ffffff';
       cutRect(ctx, x, y, cardW, cardH, 22);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+      ctx.strokeStyle = '#dce4dc';
       ctx.lineWidth = 2;
       cutRect(ctx, x, y, cardW, cardH, 22);
       ctx.stroke();
 
-      // 左侧 volt 竖条
-      ctx.fillStyle = VOLT;
-      ctx.fillRect(x, y + 26, 6, cardH - 52);
-
-      ctx.fillStyle = 'rgba(233,238,244,0.55)';
+      ctx.fillStyle = '#65756c';
       ctx.font = `bold 24px ${FONT}`;
       ctx.fillText(stat.label, x + 30, y + 58);
 
-      const value = stat.value || '—';
-      const maxWidth = cardW - 60;
-      const size = fitFontSize(ctx, value, maxWidth, 72);
-      ctx.fillStyle = '#ffffff';
-      ctx.font = `900 ${size}px ${FONT}`;
-      ctx.fillText(value, x + 30, y + cardH - 46);
+      const value = fitText(ctx, stat.value || '—', cardW - 60, 72);
+      ctx.fillStyle = '#213a30';
+      ctx.font = `900 ${value.size}px ${FONT}`;
+      ctx.fillText(value.text, x + 30, y + cardH - 46);
     });
   }
 
   // ---- 底部日期 + 品牌条 ----
   const footerY = CARD_H - 168;
-  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.fillStyle = '#dce4dc';
   ctx.fillRect(90, footerY, 900, 2);
   if (content.footer) {
-    ctx.fillStyle = 'rgba(233,238,244,0.55)';
-    ctx.font = `bold 26px ${FONT}`;
-    const footer = content.footer;
-    const maxWidth = 900;
-    const size = fitFontSize(ctx, footer, maxWidth, 26, 20);
-    ctx.font = `bold ${size}px ${FONT}`;
-    ctx.fillText(footer, 90, footerY + 46);
+    ctx.fillStyle = '#65756c';
+    const footer = fitText(ctx, content.footer, 900, 26, 20);
+    ctx.font = `bold ${footer.size}px ${FONT}`;
+    ctx.fillText(footer.text, 90, footerY + 46);
   }
 
   // 底部 volt 品牌条
   const stripH = 84;
   ctx.fillStyle = VOLT;
   ctx.fillRect(0, CARD_H - stripH, CARD_W, stripH);
-  ctx.fillStyle = '#131a02';
+  ctx.fillStyle = '#ffffff';
   ctx.font = `900 32px ${FONT}`;
   ctx.fillText('羽你有约 · CAMPUS BADMINTON', 90, CARD_H - 28);
   ctx.font = `900 24px ${FONT}`;
   ctx.textAlign = 'right';
-  ctx.fillText('🏸 校园羽毛球', CARD_W - 90, CARD_H - 30);
+  ctx.fillText('校园羽毛球', CARD_W - 90, CARD_H - 30);
   ctx.textAlign = 'left';
 }
 
@@ -331,29 +286,50 @@ export default function ShareCard({
   filename,
   shareUrlPath,
 }: ShareCardProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  /** 预览图（data URL），下载与展示共用同一张 */
+  const [preview, setPreview] = useState('');
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'ok' | 'error'>('ok');
 
-  // 绘制：props 变化时重绘（画布固定 1080×1350，无需 devicePixelRatio 缩放）
+  // props 变化时重绘（画布固定 1080×1350，无需 devicePixelRatio 缩放）
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    drawShareCard(canvas, { title, subtitle, badge, stats, footer });
+    let cancelled = false;
+    const id = requestAnimationFrame(() => {
+      if (cancelled) return;
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = CARD_W;
+        canvas.height = CARD_H;
+        drawShareCard(canvas, { title, subtitle, badge, stats, footer });
+        setPreview(canvas.toDataURL('image/png'));
+      } catch {
+        setPreview('');
+        setMessageTone('error');
+        setMessage('分享卡绘制失败，请刷新后重试');
+      }
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(id);
+    };
   }, [title, subtitle, badge, stats, footer]);
 
   function downloadPng() {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!preview) {
+      setMessageTone('error');
+      setMessage('图片还没生成好，请稍候再试');
+      return;
+    }
     try {
       const link = document.createElement('a');
-      link.href = canvas.toDataURL('image/png');
+      link.href = preview;
       link.download = filename.toLowerCase().endsWith('.png') ? filename : `${filename}.png`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       setMessageTone('ok');
-      setMessage('⬇ PNG 已生成，请查看浏览器下载');
+      // 内置浏览器可能直接忽略 download 属性而且不报错，所以不能断言「已下载」
+      setMessage('图片已生成。如果浏览器没有开始下载，请长按图片保存');
     } catch {
       setMessageTone('error');
       setMessage('生成图片失败，请刷新后重试');
@@ -391,14 +367,22 @@ export default function ShareCard({
   return (
     <div className="space-y-4">
       <Card className="!p-4">
-        <canvas
-          ref={canvasRef}
-          width={CARD_W}
-          height={CARD_H}
-          role="img"
-          aria-label={`${title} 分享卡预览`}
-          className="mx-auto block w-full max-w-[420px] border border-edge"
-        />
+        {preview ? (
+          // eslint-disable-next-line @next/next/no-img-element -- 浏览器本地生成的 data: URL 图片，不需要 next/image 优化
+          <img
+            src={preview}
+            alt={`${title} 分享卡预览`}
+            width={CARD_W}
+            height={CARD_H}
+            className="mx-auto block h-auto w-full max-w-[420px] border border-edge"
+          />
+        ) : (
+          <div
+            role="img"
+            aria-label={`${title} 分享卡预览（生成中）`}
+            className="mx-auto aspect-[4/5] w-full max-w-[420px] border border-edge bg-surface-muted"
+          />
+        )}
       </Card>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -406,14 +390,14 @@ export default function ShareCard({
         <Button variant="outline" onClick={() => void copyShareLink()}>
           🔗 复制分享链接
         </Button>
-        <span className="font-mono text-[10px] text-slate-600">
+        <span className="font-numeric text-xs text-muted">
           1080 × 1350 · 适合朋友圈 / 班级群分享
         </span>
       </div>
 
       <p
         aria-live="polite"
-        className={`min-h-5 break-all font-mono text-xs ${messageTone === 'ok' ? 'text-volt' : 'text-heat'}`}
+        className={`min-h-5 break-all font-numeric text-xs ${messageTone === 'ok' ? 'text-volt' : 'text-heat'}`}
       >
         {message}
       </p>

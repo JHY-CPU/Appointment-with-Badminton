@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { scanNotifications } from '@/lib/notify';
+import { Icon, type IconName } from '@/components/icons';
 import { Empty, SectionHeader } from '@/components/ui';
 import { NotificationActions, NotificationDelete } from './notification-actions';
 
@@ -9,18 +10,20 @@ export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 30;
 
-const TYPE_META: Record<string, { icon: string; color: string }> = {
-  BOOKING_SUCCESS: { icon: '🏟️', color: 'text-volt' },
-  BOOKING_REMINDER: { icon: '⏰', color: 'text-amber-300' },
-  REG_REVIEWED: { icon: '📝', color: 'text-flash' },
-  MATCH_READY: { icon: '🏸', color: 'text-heat' },
-  POST_REPLIED: { icon: '💬', color: 'text-flash' },
-  MEETUP_JOINED: { icon: '🤝', color: 'text-volt' },
-  WAITLIST_FULFILLED: { icon: '🎉', color: 'text-volt' },
-  RECURRING_REVIEWED: { icon: '📅', color: 'text-flash' },
-  FRIEND_REQUEST: { icon: '👋', color: 'text-flash' },
-  FRIEND_ACCEPTED: { icon: '🤝', color: 'text-volt' },
-  DM_NEW: { icon: '💌', color: 'text-flash' },
+const TYPE_META: Record<string, { icon: IconName; color: string }> = {
+  BOOKING_SUCCESS: { icon: 'court', color: 'text-volt' },
+  BOOKING_REMINDER: { icon: 'clock', color: 'text-amber-300' },
+  REG_REVIEWED: { icon: 'file', color: 'text-flash' },
+  MATCH_READY: { icon: 'racket', color: 'text-heat' },
+  POST_REPLIED: { icon: 'chat', color: 'text-flash' },
+  MEETUP_JOINED: { icon: 'users', color: 'text-volt' },
+  WAITLIST_FULFILLED: { icon: 'check', color: 'text-volt' },
+  RECURRING_REVIEWED: { icon: 'calendar', color: 'text-flash' },
+  FRIEND_REQUEST: { icon: 'users', color: 'text-flash' },
+  FRIEND_ACCEPTED: { icon: 'users', color: 'text-volt' },
+  DM_NEW: { icon: 'chat', color: 'text-flash' },
+  MEETUP_CANCELLED: { icon: 'users', color: 'text-heat' },
+  FORUM_REPORTED: { icon: 'file', color: 'text-heat' },
 };
 
 export default async function NotificationsPage({
@@ -31,7 +34,7 @@ export default async function NotificationsPage({
   const user = await getCurrentUser();
   if (!user) {
     return (
-      <p className="py-24 text-center text-sm text-slate-500">
+      <p className="py-24 text-center text-sm text-muted">
         <Link href="/login" className="font-bold text-volt hover:underline">
           登录
         </Link>
@@ -69,14 +72,14 @@ export default async function NotificationsPage({
       ) : (
         <div className="space-y-1.5">
           {notifications.map((n) => {
-            const meta = TYPE_META[n.type] ?? { icon: '📣', color: 'text-slate-300' };
+            const meta = TYPE_META[n.type] ?? { icon: 'bell' as const, color: 'text-subtle' };
             const content = (
               <>
-                <span className="text-lg">{meta.icon}</span>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-muted ${meta.color}`}><Icon name={meta.icon} size={19} /></span>
                 <div className="min-w-0 flex-1">
                   <p className={`text-sm font-bold ${meta.color}`}>{n.title}</p>
-                  <p className="mt-0.5 truncate text-xs text-slate-400">{n.body}</p>
-                  <p className="mt-1 font-mono text-[10px] text-slate-600">
+                  <p className="mt-1 text-sm leading-6 text-subtle">{n.body}</p>
+                  <p className="mt-1 font-numeric text-xs text-muted">
                     {n.createdAt.toLocaleString('zh-CN', {
                       month: 'numeric',
                       day: 'numeric',
@@ -90,7 +93,7 @@ export default async function NotificationsPage({
             return (
               <div
                 key={n.id}
-                className={`flex items-start gap-3 border px-4 py-3 transition-colors ${
+                className={`flex items-start gap-3 rounded-xl border px-4 py-4 transition-colors ${
                   n.read ? 'border-edge bg-panel' : 'border-volt/40 bg-volt/[0.06]'
                 } ${n.link ? 'hover:border-volt/60' : ''}`}
               >
@@ -114,7 +117,7 @@ export default async function NotificationsPage({
 
       {/* 分页 */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-center gap-3 font-mono text-xs text-slate-500">
+        <div className="flex items-center justify-center gap-3 font-numeric text-xs text-muted">
           {current > 1 && (
             <Link href={`/notifications?page=${current - 1}`} className="text-flash hover:underline">
               ← 上一页

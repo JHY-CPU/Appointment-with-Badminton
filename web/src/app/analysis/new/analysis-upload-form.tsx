@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from '@/components/icons';
 import { api } from '@/lib/client';
 import { Button, Card, Empty, Select } from '@/components/ui';
 
@@ -11,11 +12,15 @@ const MAX_MB = 200;
 interface TournamentLite {
   id: string;
   name: string;
+  /** 当前用户是否参赛（或自己组织）；接口只允许关联自己参加的赛事 */
+  joined?: boolean;
 }
 interface MatchLite {
   id: string;
   round: number;
   stage: string;
+  homeTeamId: string | null;
+  awayTeamId: string | null;
   homeName: string;
   awayName: string;
   status: string;
@@ -47,7 +52,9 @@ export default function AnalysisUploadForm() {
   useEffect(() => {
     const t = setTimeout(async () => {
       try {
-        setTournaments(await api<TournamentLite[]>('/api/tournaments'));
+        // 只列出自己参赛（或自己组织）的赛事：服务端只允许关联自己参加的赛事
+        const list = await api<TournamentLite[]>('/api/tournaments');
+        setTournaments(list.filter((t) => t.joined));
       } catch {
         // 未登录等场景静默
       }
@@ -61,8 +68,21 @@ export default function AnalysisUploadForm() {
     setMatches([]);
     if (!id) return;
     try {
-      const d = await api<{ matches: MatchLite[] }>(`/api/tournaments/${id}`);
-      setMatches(d.matches.filter((m) => m.homeName !== '待定' && m.awayName !== '待定'));
+      const d = await api<{
+        matches: MatchLite[];
+        isOrganizer: boolean;
+        viewer?: { teamIds: string[] };
+      }>(`/api/tournaments/${id}`);
+      // 只列出自己上场的比赛（组织者可以关联任意一场），与服务端的权限校验一致
+      const mine = new Set(d.viewer?.teamIds ?? []);
+      setMatches(
+        d.matches.filter(
+          (m) =>
+            m.homeName !== '待定' &&
+            m.awayName !== '待定' &&
+            (d.isOrganizer || mine.has(m.homeTeamId ?? '') || mine.has(m.awayTeamId ?? '')),
+        ),
+      );
     } catch {
       setMatches([]);
     }
@@ -127,19 +147,18 @@ export default function AnalysisUploadForm() {
 
   return (
     <div className="mx-auto max-w-2xl py-4">
-      <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Upload Video</p>
-      <h1 className="mb-6 mt-1 text-2xl font-black text-white">上传打球视频</h1>
+      <h1 className="mb-6 mt-1 text-2xl font-semibold text-content">上传打球视频</h1>
       <Card className="p-7">
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="clip-corner flex w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-edge bg-black/20 px-6 py-14 transition-colors hover:border-volt/60 hover:bg-volt/[0.04]"
+          className="clip-corner flex w-full flex-col items-center justify-center gap-3 border-2 border-dashed border-edge bg-surface-soft px-6 py-14 transition-colors hover:border-volt/60 hover:bg-volt/[0.04]"
         >
-          <span className="text-4xl">🎥</span>
-          <span className="text-sm font-bold text-slate-200">
+          <Icon name="upload" size={35} className="text-volt" />
+          <span className="text-sm font-bold text-content">
             {file ? file.name : '点击选择视频文件'}
           </span>
-          <span className="font-mono text-xs text-slate-500">
+          <span className="font-numeric text-xs text-muted">
             {file
               ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
               : '固定机位效果最佳 · mp4/mov · ≤ 200MB'}
@@ -155,16 +174,16 @@ export default function AnalysisUploadForm() {
 
         {percent !== null && (
           <div className="mt-5">
-            <div className="h-2 w-full overflow-hidden bg-white/10">
-              <div className="h-full bg-volt transition-all" style={{ width: `${percent}%` }} />
+            <div className="h-2 w-full overflow-hidden bg-surface-muted">
+              <div className="h-full bg-volt transition-colors" style={{ width: `${percent}%` }} />
             </div>
-            <p className="mt-1.5 text-center font-mono text-xs text-slate-400">
+            <p className="mt-1.5 text-center font-numeric text-xs text-subtle">
               上传中 {percent}%
             </p>
           </div>
         )}
 
-        {error && <p className="mt-4 border border-heat/30 bg-heat/10 px-3 py-2 text-sm text-heat">{error}</p>}
+        {error && <p role="alert" className="mt-4 border border-heat/30 bg-heat/10 px-3 py-2 text-sm text-heat">{error}</p>}
 
         <div className="mt-6">
           {percent === null ? (
@@ -177,7 +196,7 @@ export default function AnalysisUploadForm() {
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-3">
-          <label className="block text-sm text-slate-300">
+          <label className="block text-sm text-subtle">
             关联赛事
             <Select
               className="mt-1"
@@ -192,7 +211,7 @@ export default function AnalysisUploadForm() {
               ))}
             </Select>
           </label>
-          <label className="block text-sm text-slate-300">
+          <label className="block text-sm text-subtle">
             关联比赛
             <Select
               className="mt-1"
@@ -209,11 +228,11 @@ export default function AnalysisUploadForm() {
             </Select>
           </label>
         </div>
-        <p className="mt-2 font-mono text-[10px] leading-4 text-slate-600">
+        <p className="mt-2 font-numeric text-xs leading-4 text-muted">
           关联赛事后，技战术分析会出现在赛事详情页，所有能查看该赛事的同学都能观看（分享打法用）
         </p>
 
-        <ul className="mt-6 space-y-1.5 font-mono text-xs leading-5 text-slate-500">
+        <ul className="mt-6 space-y-1.5 font-numeric text-xs leading-5 text-muted">
           <li>· 建议使用固定机位横屏拍摄，球场背景越暗、球体越亮效果越好</li>
           <li>· 分析完成后自动切分回合、统计击球并生成集锦</li>
           <li>· 视频仅保存在学校自己的服务器上，不会上传到任何第三方</li>

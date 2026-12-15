@@ -21,11 +21,14 @@ AI_TOKEN="<openssl rand -hex 32 生成，与 web/.env 的 AI_TOKEN 一致>"
 MEDIA_DIR="<web/media 的绝对或相对路径；相对路径基于 ai/ 目录解析，默认 ../web/media>"
 WEB_BASE_URL="http://127.0.0.1:3100"
 AI_ALLOWED_HOSTS=""        # 跨机部署时追加允许回调的主机名（逗号分隔）
-AI_ENABLE_DOCS=false       # 设为 true 才开启 /docs、/redoc
+AI_ENABLE_DOCS=false       # 设为 true 才开启 /docs、/redoc、/openapi.json
 ```
 
 任务流：web 上传视频 → POST /analyze（X-AI-Token 鉴权）→ 后台线程跑管线
 → PATCH {callbackBase}/api/analysis/{taskId} 持久化进度与结果。
+
+终态回调（DONE / FAILED）失败时会退避重试，避免 web 短暂重启时把结果弄丢；
+多次失败后放弃，由 web 端「重新分析」恢复。
 
 ## 安全约束
 
@@ -60,8 +63,13 @@ TrackNetV3 改为显式启用，避免默认误加载 136MB 权重 + 全帧数�
 | `AI_MAX_CONCURRENT_JOBS` | 1 | /analyze 与 /calibrate 全局并发上限（1-8），超限返回 429 |
 | `AI_MAX_WIDTH` | 1920 | 追踪时帧宽上限（320-3840），只对超宽视频等比例缩小（默认 4K 才触发）；仅作用于 SimpleDetector |
 
-`/healthz` 会返回 `activeJobs`、`maxConcurrentJobs`、`defaultDetector`、`maxVideoSeconds`
-便于 web 侧和运维观察当前配置。
+`/healthz` 会返回 `activeTaskIds`、`maxConcurrentJobs`、`defaultDetector`、`maxVideoSeconds`
+便于 web 侧和运维观察当前配置；web 根据 `activeTaskIds` 判断「分析中」的任务是否真的还在运行。
+
+## 标定失败的语义
+
+/calibrate 失败（标定点无效、mediapipe 异常等）时任务**不会**变成 FAILED：
+回调 status=DONE 并带上失败原因，保留已完成的基础分析结果，web 端可重新标定。
 """
 
 import hmac
@@ -70,6 +78,7 @@ import os
 import re
 import sys
 import threading
+import time
 from pathlib import Path
 
 import httpx
@@ -183,41 +192,42 @@ AI_MAX_VIDEO_SECONDS = _env_int("AI_MAX_VIDEO_SECONDS", 600, 1)
 # 全局并发上限：/analyze 与 /calibrate 共用；重型任务并发会 OOM，默认只允许 1 个
 AI_MAX_CONCURRENT_JOBS = _env_int("AI_MAX_CONCURRENT_JOBS", 1, 1, 8)
 
-# 正在跑的重型任务计数：入口占用、线程 finally 释放，确保异常也不会泄漏槽位
+# 正在运行的重型任务：入口占用、线程 finally 释放，确保异常也不会泄漏槽位
 _JOBS_LOCK = threading.Lock()
-_active_jobs = 0
+_ACTIVE_TASK_IDS: set[str] = set()
 
 
-def _active_jobs_count() -> int:
+def _active_task_ids() -> list[str]:
     with _JOBS_LOCK:
-        return _active_jobs
+        return sorted(_ACTIVE_TASK_IDS)
 
 
-def _acquire_job_slot() -> None:
-    """入口同步占用并发槽位（必须在起线程前调用），已满时 429。"""
-    global _active_jobs
+def _acquire_job_slot(task_id: str) -> None:
+    """入口同步占用并发槽位（必须在起线程前调用）：已满 429；同一任务重复下发 409。"""
     with _JOBS_LOCK:
-        if _active_jobs >= AI_MAX_CONCURRENT_JOBS:
+        if task_id in _ACTIVE_TASK_IDS:
+            raise HTTPException(status_code=409, detail="该任务正在分析中，请勿重复提交")
+        if len(_ACTIVE_TASK_IDS) >= AI_MAX_CONCURRENT_JOBS:
             raise HTTPException(
                 status_code=429,
                 detail="AI 服务繁忙，当前有任务在分析，请稍后重试",
             )
-        _active_jobs += 1
+        _ACTIVE_TASK_IDS.add(task_id)
 
 
-def _release_job_slot() -> None:
+def _release_job_slot(task_id: str) -> None:
     """释放并发槽位：由任务线程 finally 调用，保证异常/提前退出也能释放。"""
-    global _active_jobs
     with _JOBS_LOCK:
-        _active_jobs = max(0, _active_jobs - 1)
+        _ACTIVE_TASK_IDS.discard(task_id)
 
 
 app = FastAPI(
     title="羽你有约 AI 服务",
     version="0.2.0",
-    # 交互式文档可能暴露内部接口细节，默认关闭，仅在 AI_ENABLE_DOCS=true 时开启
+    # 交互式文档与 OpenAPI schema 会暴露内部接口细节，默认关闭，仅在 AI_ENABLE_DOCS=true 时开启
     docs_url="/docs" if _ENABLE_DOCS else None,
     redoc_url="/redoc" if _ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if _ENABLE_DOCS else None,
 )
 
 
@@ -265,6 +275,25 @@ def _resolve_upload_video(video_path: str) -> Path:
     return path
 
 
+def _quad_is_valid(points: list[list[float]]) -> bool:
+    """四个角点必须围成不自交、不共线的凸四边形（任一朝向均可），否则单应性矩阵不可用。"""
+    twice_area = 0.0
+    sign = 0
+    for i in range(4):
+        ax, ay = points[i]
+        bx, by = points[(i + 1) % 4]
+        cx, cy = points[(i + 2) % 4]
+        cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+        if abs(cross) < 200:  # 相邻三点几乎共线 / 点几乎重合
+            return False
+        s = 1 if cross > 0 else -1
+        if sign and s != sign:
+            return False  # 凹多边形或自交
+        sign = s
+        twice_area += abs(cross)
+    return twice_area >= 2000
+
+
 def _probe_video_seconds(video_path: Path) -> float | None:
     """入口用 OpenCV 探测视频时长（秒），供 AI_MAX_VIDEO_SECONDS 上限校验。
 
@@ -296,7 +325,8 @@ async def healthz() -> dict:
         "ok": True,
         "service": "badminton-ai",
         "version": "0.2.0",
-        "activeJobs": _active_jobs_count(),
+        "activeJobs": len(_active_task_ids()),
+        "activeTaskIds": _active_task_ids(),
         "maxConcurrentJobs": AI_MAX_CONCURRENT_JOBS,
         "defaultDetector": default_detector_name(),
         "maxVideoSeconds": AI_MAX_VIDEO_SECONDS,
@@ -321,7 +351,7 @@ def _callback(task_id: str, callback_base: str, payload: dict) -> bool:
     if scheme not in ("http", "https"):
         print(f"[callback] {task_id} -> 回调协议仅支持 http/https")
         return False
-    if "@" in rest or "?" in rest or "#" in rest:
+    if "@" in rest or "?" in rest or "#":
         print(f"[callback] {task_id} -> 回调地址含凭据/查询/锚点")
         return False
     host_port = rest.split("/", 1)[0]
@@ -348,6 +378,23 @@ def _callback(task_id: str, callback_base: str, payload: dict) -> bool:
     except Exception as e:  # noqa: BLE001
         print(f"[callback] {task_id} -> {e}")
         return False
+
+
+# 终态回调（DONE / FAILED）的重试间隔：web 端短暂重启、连接抖动时不要把结果弄丢
+_CALLBACK_RETRY_DELAYS = (1.0, 3.0, 8.0, 15.0)
+
+
+def _final_callback(task_id: str, callback_base: str, payload: dict) -> bool:
+    """终态回调：失败后按退避间隔重试；全部失败则放弃，由 web 端「重新分析」恢复。"""
+    for attempt, delay in enumerate(_CALLBACK_RETRY_DELAYS, 1):
+        if _callback(task_id, callback_base, payload):
+            return True
+        print(f"[callback] {task_id} 终态回调失败，{delay:.0f}s 后重试（第 {attempt} 次）")
+        time.sleep(delay)
+    ok = _callback(task_id, callback_base, payload)
+    if not ok:
+        print(f"[callback] {task_id} 终态回调多次失败，已放弃；可在页面点「重新分析」恢复")
+    return ok
 
 
 def _run_job(task_id: str, video_path: str, media_dir: Path, callback_base: str) -> None:
@@ -378,13 +425,13 @@ def _run_job(task_id: str, video_path: str, media_dir: Path, callback_base: str)
 
         _callback(task_id, callback_base, {"status": "PROCESSING", "progress": 2})
         result = analyze_video(video_path, media_dir, task_id, on_progress)
-        _callback(task_id, callback_base, {"status": "DONE", "progress": 100, "result": result})
+        _final_callback(task_id, callback_base, {"status": "DONE", "progress": 100, "result": result})
         print(f"[done] {task_id}: {result['rallyCount']} rallies, {result['totalHits']} hits")
     except Exception as e:  # noqa: BLE001
         print(f"[failed] {task_id}: {e}")
-        _callback(task_id, callback_base, {"status": "FAILED", "error": str(e)[:500]})
+        _final_callback(task_id, callback_base, {"status": "FAILED", "error": str(e)[:500]})
     finally:
-        _release_job_slot()  # 成功/失败/导入异常都释放并发槽位
+        _release_job_slot(task_id)  # 成功/失败/导入异常都释放并发槽位
 
 
 @app.post("/analyze")
@@ -405,7 +452,7 @@ async def analyze(job: AnalyzeIn, x_ai_token: str | None = Header(default=None))
         )
 
     # 全局并发闸门：与 /calibrate 共用计数，超限 429；线程 finally 释放槽位
-    _acquire_job_slot()
+    _acquire_job_slot(task_id)
     try:
         threading.Thread(
             target=_run_job,
@@ -414,7 +461,7 @@ async def analyze(job: AnalyzeIn, x_ai_token: str | None = Header(default=None))
             daemon=True,
         ).start()
     except Exception:
-        _release_job_slot()  # 线程都没起来时立即归还槽位
+        _release_job_slot(task_id)  # 线程都没起来时立即归还槽位
         raise
     return {"ok": True, "taskId": task_id, "status": "PROCESSING"}
 
@@ -422,6 +469,7 @@ async def analyze(job: AnalyzeIn, x_ai_token: str | None = Header(default=None))
 def _run_insights(
     task_id: str, video_path: str, media_dir: Path, points: list[list[float]], callback_base: str
 ) -> None:
+    result_path = media_dir / task_id / "result.json"
     try:
         from insights import calibrate_and_insights
 
@@ -434,14 +482,23 @@ def _run_insights(
                 task_id, callback_base, {"status": "PROCESSING", "progress": percent}
             ),
         )
-        result = json.loads((media_dir / task_id / "result.json").read_text(encoding="utf-8"))
-        _callback(task_id, callback_base, {"status": "DONE", "progress": 100, "result": result})
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+        _final_callback(task_id, callback_base, {"status": "DONE", "progress": 100, "result": result})
         print(f"[insights] {task_id} done")
     except Exception as e:  # noqa: BLE001
         print(f"[insights] {task_id} failed: {e}")
-        _callback(task_id, callback_base, {"status": "FAILED", "error": str(e)[:500]})
+        # 标定失败不推翻已完成的基础分析：任务保持 DONE，只把失败原因写回 error。
+        # 结果文件读不出来（几乎不会发生）时不带 result，web 端会保留原有结果。
+        try:
+            base = json.loads(result_path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            base = None
+        payload: dict = {"status": "DONE", "progress": 100, "error": f"进阶复盘生成失败：{str(e)[:400]}"}
+        if base is not None:
+            payload["result"] = base
+        _final_callback(task_id, callback_base, payload)
     finally:
-        _release_job_slot()  # 成功/失败/导入异常都释放并发槽位
+        _release_job_slot(task_id)  # 成功/失败/导入异常都释放并发槽位
 
 
 @app.post("/calibrate")
@@ -459,16 +516,21 @@ async def calibrate(job: CalibrateIn, x_ai_token: str | None = Header(default=No
         or any(not isinstance(v, (int, float)) or not (0 <= v <= 10000) for p in pts for v in p)
     ):
         raise HTTPException(status_code=400, detail="需要 4 个 [x, y] 标定点（图像像素坐标）")
+    if not _quad_is_valid(pts):
+        raise HTTPException(
+            status_code=400,
+            detail="四个点需要按「左上 → 右上 → 右下 → 左下」围成场地，不能自交，也不能落在一条直线上",
+        )
 
     task_media = MEDIA_DIR / task_id
-    # 入口同步校验两个前序产物：缺 trajectory.json 时 insights 会异步 FAILED，提前 400 更明确
+    # 入口同步校验两个前序产物：缺 trajectory.json 时 insights 会异步失败，提前 400 更明确
     if not (task_media / "result.json").is_file():
         raise HTTPException(status_code=400, detail="请先完成基础分析再进行场地标定")
     if not (task_media / "trajectory.json").is_file():
         raise HTTPException(status_code=400, detail="缺少轨迹数据（trajectory.json），请重新分析后再标定")
 
     # /calibrate 不重复时长校验：视频已在 /analyze 阶段分析过；仅占同一个全局并发槽位
-    _acquire_job_slot()
+    _acquire_job_slot(task_id)
     try:
         threading.Thread(
             target=_run_insights,
@@ -476,6 +538,6 @@ async def calibrate(job: CalibrateIn, x_ai_token: str | None = Header(default=No
             daemon=True,
         ).start()
     except Exception:
-        _release_job_slot()  # 线程都没起来时立即归还槽位
+        _release_job_slot(task_id)  # 线程都没起来时立即归还槽位
         raise
     return {"ok": True, "taskId": task_id, "status": "PROCESSING"}

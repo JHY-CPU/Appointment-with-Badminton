@@ -33,23 +33,23 @@ export default async function AnalysisSection({ tournamentId }: { tournamentId: 
         }
         return (
           <Link key={t.id} href={`/analysis/${t.id}`} className="block">
-            <Card className="transition-all hover:-translate-y-1 hover:border-volt/60">
+            <Card className="transition-colors hover:border-volt/60">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-black text-white">{t.filename || '未命名视频'}</h3>
+                <h3 className="font-semibold text-content">{t.filename || '未命名视频'}</h3>
                 <Badge color="green">已完成</Badge>
               </div>
-              <p className="mt-2 font-mono text-xs text-slate-400">
+              <p className="mt-2 font-numeric text-xs text-subtle">
                 分析师 {t.user.name} · {t.createdAt.toLocaleDateString('zh-CN')}
               </p>
-              <div className="mt-3 flex gap-4 font-mono text-sm">
+              <div className="mt-3 flex gap-4 font-numeric text-sm">
                 <span className="text-volt">
-                  {rallyCount} <span className="text-xs text-slate-500">回合</span>
+                  {rallyCount} <span className="text-xs text-muted">回合</span>
                 </span>
                 <span className="text-flash">
-                  {totalHits} <span className="text-xs text-slate-500">击球</span>
+                  {totalHits} <span className="text-xs text-muted">击球</span>
                 </span>
               </div>
-              <p className="mt-3 font-mono text-[10px] uppercase tracking-widest text-flash">
+              <p className="mt-3 font-numeric text-xs text-flash">
                 查看回放与洞察 →
               </p>
             </Card>

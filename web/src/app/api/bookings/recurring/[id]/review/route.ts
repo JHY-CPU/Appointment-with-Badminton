@@ -1,19 +1,23 @@
-import { ok, fail } from '@/lib/api';
+import { ok, fail, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { bookCourt, toDateStr, todayStr, BookingError } from '@/lib/booking';
 import { notify } from '@/lib/notify';
+import { rateLimit } from '@/lib/ratelimit';
 
 type Params = { params: Promise<{ id: string }> };
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** 审批周期预约（仅管理员）：批准后自动生成各周预约，冲突周跳过并记录 */
-export async function POST(req: Request, { params }: Params) {
+async function __POST(req: Request, { params }: Params) {
   const { id } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
   if (user.role !== 'ADMIN') return fail('仅管理员可审批', 403);
+  if (!rateLimit(`recurring:review:${user.id}`, 60, 60 * 1000)) {
+    return fail('操作过于频繁，请稍后再试', 429);
+  }
 
   const request = await db.recurringBooking.findUnique({
     where: { id },
@@ -22,7 +26,7 @@ export async function POST(req: Request, { params }: Params) {
   if (!request) return fail('申请不存在', 404);
   if (request.status !== 'PENDING') return fail('该申请已处理');
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const approve = body.approve === true;
 
   if (!approve) {
@@ -89,6 +93,21 @@ export async function POST(req: Request, { params }: Params) {
   }
 
   const result = { created, skipped, generatedAt: new Date().toISOString() };
+  if (created.length === 0) {
+    // 一周都没生成（全部过期或被占用）：不能留在「已批准」，改回未通过并向申请人说明
+    await db.recurringBooking.updateMany({
+      where: { id, status: 'APPROVED', reviewedById: user.id },
+      data: { status: 'REJECTED', result: JSON.stringify(result) },
+    });
+    await notify({
+      userId: request.userId,
+      type: 'RECURRING_REVIEWED',
+      title: '周期预约未能生成',
+      body: `${request.venue.name} ${request.courtNo} 号场 每周${'日一二三四五六'[request.weekday]} ${pad(request.startHour)}:00-${pad(request.endHour)}:00 没有可预约的周（已过期或已被占用），请重新提交申请`,
+      link: '/venues',
+    });
+    return ok({ status: 'REJECTED', created: 0, skipped });
+  }
   await db.recurringBooking.update({
     where: { id },
     data: { result: JSON.stringify(result) },
@@ -104,3 +123,6 @@ export async function POST(req: Request, { params }: Params) {
 
   return ok({ status: 'APPROVED', created: created.length, skipped });
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

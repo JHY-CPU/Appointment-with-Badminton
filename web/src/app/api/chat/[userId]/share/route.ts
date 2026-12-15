@@ -1,24 +1,28 @@
-import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { isFriend } from '@/lib/social';
 import { publishDm } from '@/lib/chat-events';
+import { rateLimit } from '@/lib/ratelimit';
 import { notify } from '@/lib/notify';
 
 type Params = { params: Promise<{ userId: string }> };
 
 /** 把我的约球以卡片形式分享到聊天（实时推送 + 通知） */
-export async function POST(req: Request, { params }: Params) {
+async function __POST(req: Request, { params }: Params) {
   const { userId: other } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
   if (other === user.id) return fail('不能给自己发消息');
   if (!(await isFriend(user.id, other))) return fail('仅好友之间可以私聊', 403);
+  if (!rateLimit(`dm-share:${user.id}`, 10, 60 * 1000)) {
+    return fail('分享过于频繁，请稍后再试', 429);
+  }
 
   const tooLarge = rejectLargeBody(req, MAX_JSON_BODY_BYTES);
   if (tooLarge) return tooLarge;
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const meetupId = String(body.meetupId ?? '');
   const meetup = await db.meetup.findUnique({
     where: { id: meetupId },
@@ -61,3 +65,6 @@ export async function POST(req: Request, { params }: Params) {
 
   return ok({ id: msg.id }, 201);
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

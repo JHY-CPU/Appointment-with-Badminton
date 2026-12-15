@@ -47,8 +47,8 @@ export default function VenueSettingsForm({ venue }: { venue: VenueSettings }) {
   return (
     <Card className="p-6">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-lg font-black text-white">{venue.name}</h2>
-        <span className="font-mono text-[10px] uppercase tracking-widest text-slate-500">
+        <h2 className="text-lg font-semibold text-content">{venue.name}</h2>
+        <span className="font-numeric text-xs text-muted">
           {pad(form.openHour)}:00-{pad(form.closeHour)}:00 · 单笔 {form.maxHoursPerBooking}h · 每日{' '}
           {form.maxHoursPerUserPerDay}h
         </span>

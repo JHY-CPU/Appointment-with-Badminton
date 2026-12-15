@@ -4,7 +4,7 @@ import { createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
-import { ok, fail, rejectLargeBody } from '@/lib/api';
+import { ok, fail, rejectLargeBody, withBodyLimit, readFormData } from '@/lib/api';
 import { getCurrentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { isFriend } from '@/lib/social';
@@ -21,7 +21,7 @@ const MAX_BODY_SIZE = MAX_SIZE + 1024 * 1024;
 const ALLOWED_EXT = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
 
 /** 发送图片消息（≤5MB，存入媒体目录，仅收发双方可见） */
-export async function POST(req: Request, { params }: Params) {
+async function __POST(req: Request, { params }: Params) {
   const { userId: other } = await params;
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
@@ -36,7 +36,7 @@ export async function POST(req: Request, { params }: Params) {
 
   let form: FormData;
   try {
-    form = await req.formData();
+    form = await readFormData(req, MAX_BODY_SIZE);
   } catch {
     return fail('请求格式错误');
   }
@@ -91,3 +91,6 @@ export async function POST(req: Request, { params }: Params) {
 
   return ok({ id: msg.id, image: `/api/media/dm/${msg.id}${ext}` }, 201);
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);

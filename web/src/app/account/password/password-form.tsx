@@ -72,14 +72,13 @@ export default function PasswordForm({ userId }: { userId: string }) {
   if (done) {
     return (
       <Card className="p-7">
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Password Updated</p>
-        <h2 className="mb-3 mt-1 text-xl font-black text-white">密码已更新 ✅</h2>
-        <p className="mb-5 text-sm leading-6 text-slate-400">
+        <h2 className="mb-3 mt-1 text-xl font-semibold text-content">密码已更新 ✅</h2>
+        <p className="mb-5 text-sm leading-6 text-subtle">
           当前设备已自动续期登录；其它设备上的旧会话已全部失效，需使用新密码重新登录。
         </p>
         <Link
           href={`/users/${userId}`}
-          className="clip-corner flex w-full items-center justify-center gap-1.5 bg-volt px-4 py-2 text-sm font-bold tracking-wide text-volt-ink transition-all hover:brightness-110"
+          className="clip-corner flex w-full items-center justify-center gap-1.5 bg-volt px-4 py-2 text-sm font-bold tracking-wide text-volt-ink transition-colors hover:brightness-110"
         >
           返回个人主页 →
         </Link>
@@ -128,8 +127,8 @@ export default function PasswordForm({ userId }: { userId: string }) {
       </form>
 
       <div className="mt-6 border-t border-edge pt-5">
-        <p className="text-sm font-bold text-slate-200">退出所有设备</p>
-        <p className="mt-1 text-xs leading-5 text-slate-500">
+        <p className="text-sm font-bold text-content">退出所有设备</p>
+        <p className="mt-1 text-xs leading-5 text-muted">
           所有设备上已登录的会话（包括当前设备）立即失效，每台设备都需要重新登录。
         </p>
         {notice && (
@@ -145,7 +144,7 @@ export default function PasswordForm({ userId }: { userId: string }) {
         </Button>
       </div>
 
-      <p className="mt-5 text-center text-sm text-slate-500">
+      <p className="mt-5 text-center text-sm text-muted">
         <Link href={`/users/${userId}`} className="font-bold text-volt hover:underline">
           返回个人主页
         </Link>

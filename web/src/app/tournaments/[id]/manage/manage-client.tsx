@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { api } from '@/lib/client';
 import type { TournamentBundle } from '@/lib/tournament/dto';
-import { REG_STATUS_LABELS, FORMAT_LABELS, TYPE_LABELS, formatDateTime } from '@/lib/labels';
+import { REG_STATUS_LABELS, STATUS_LABELS, FORMAT_LABELS, TYPE_LABELS, formatDateTime } from '@/lib/labels';
+import { Icon } from '@/components/icons';
 import { Badge, Button, Card, Empty, Field, Input, SectionHeader, Select, Textarea } from '@/components/ui';
 import TeamSection from './team-section';
+import TournamentEditForm from './tournament-edit-form';
 
 export default function ManageClient({ initial }: { initial: TournamentBundle }) {
   const [bundle, setBundle] = useState(initial);
@@ -43,12 +45,14 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
     // 切换动作时复位「强制完赛」确认态，避免误把 force 带到别的操作
     setForceFinish(false);
     return run(async () => {
-      await api(`/api/tournaments/${t.id}`, {
+      const r = await api<{ status: string; notice?: string }>(`/api/tournaments/${t.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ action, ...extra }),
       });
       setForceFinish(false);
       await refresh();
+      // 例如重新开放报名时原截止时间已过：接口会顺延截止时间，并在这里说明
+      if (r.notice) setNotice([r.notice]);
     });
   };
 
@@ -152,10 +156,9 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
   return (
     <div className="space-y-8">
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Control Center</p>
-        <h1 className="mt-1 text-2xl font-black text-white">{t.name} · 组织者后台</h1>
-        <p className="mt-1 font-mono text-xs text-slate-500">
-          {TYPE_LABELS[t.type]} · {FORMAT_LABELS[t.format]} · STATUS: {t.status}
+        <h1 className="mt-1 text-2xl font-semibold text-content">{t.name} · 组织者后台</h1>
+        <p className="mt-1 font-numeric text-xs text-muted">
+          {TYPE_LABELS[t.type]} · {FORMAT_LABELS[t.format]} · {STATUS_LABELS[t.status] ?? '状态待更新'}
         </p>
       </div>
 
@@ -217,12 +220,23 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
         </Card>
       </section>
 
+      {/* 赛事信息编辑：能改哪些字段随赛事进度变化，key 保证状态或报名情况变化后按最新数据重建表单 */}
+      <section>
+        <SectionHeader en="Edit" zh="编辑赛事" />
+        <TournamentEditForm
+          key={`${t.id}-${t.status}-${activeRegs.length > 0}`}
+          tournament={t}
+          hasRegistrations={activeRegs.length > 0}
+          onSaved={refresh}
+        />
+      </section>
+
       {/* 生成赛程 */}
       <section>
         <SectionHeader en="Draw" zh="赛程生成" />
         <Card>
-          <p className="mb-3 text-sm leading-6 text-slate-400">
-            当前报名 <span className="font-mono font-bold text-volt">{activeRegs.length}</span> 人（
+          <p className="mb-3 text-sm leading-6 text-subtle">
+            当前报名 <span className="font-numeric font-bold text-volt">{activeRegs.length}</span> 人（
             {bundle.teams.length} 支队伍）。生成赛程会按「水平分蛇形分组/种子排位」，
             已生成赛程后重新生成将清空现有比分（仅限未开赛时）。
           </p>
@@ -240,14 +254,14 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
             {bundle.matches.length > 0 && (
               <a
                 href={`/api/tournaments/${t.id}/export`}
-                className="clip-corner-sm border border-edge bg-white/[0.03] px-3.5 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+                className="button-link border border-edge bg-surface-muted px-3.5 py-2 text-xs font-bold text-content transition-colors hover:border-volt/70 hover:text-volt"
               >
-                ⬇ 导出成绩册
+                <Icon name="download" size={16} />导出成绩册
               </a>
             )}
           </div>
           {t.format === 'GROUP_KNOCKOUT' && !allGroupFinished && groupMatches.length > 0 && (
-            <p className="mt-3 font-mono text-xs text-slate-500">
+            <p className="mt-3 font-numeric text-xs text-muted">
               小组赛还有{' '}
               {groupMatches.filter((m) => m.status !== 'FINISHED' && m.status !== 'WALKOVER').length}{' '}
               场未结束，全部结束后可生成淘汰赛对阵
@@ -262,7 +276,7 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
           en="Check-in"
           zh="报名审核"
           right={
-            <span className="font-mono text-xs text-slate-500">
+            <span className="font-numeric text-xs text-muted">
               {activeRegs.filter((r) => r.status === 'PENDING').length} 待审核
             </span>
           }
@@ -274,7 +288,7 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
             <div className="overflow-x-auto">
               <table className="w-full min-w-[560px] text-sm">
                 <thead>
-                  <tr className="border-b border-edge text-left text-[10px] font-bold uppercase tracking-[0.2em] text-slate-500">
+                  <tr className="border-b border-edge text-left text-xs font-bold text-muted">
                     <th className="py-2 pr-3">姓名</th>
                     <th className="py-2 pr-3">学号</th>
                     <th className="py-2 pr-3">队伍</th>
@@ -286,18 +300,30 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
                 <tbody>
                   {activeRegs.map((r) => (
                     <tr key={r.id} className="border-b border-edge/50">
-                      <td className="py-2 pr-3 font-bold text-white">{r.name}</td>
-                      <td className="py-2 pr-3 font-mono text-slate-500">{r.studentId || '—'}</td>
-                      <td className="py-2 pr-3 text-slate-300">{r.teamName || '—'}</td>
+                      <td className="py-2 pr-3 font-bold text-content">{r.name}</td>
+                      <td className="py-2 pr-3 font-numeric text-muted">{r.studentId || '—'}</td>
+                      <td className="py-2 pr-3 text-subtle">{r.teamName || '—'}</td>
                       <td className="py-2 pr-3">
                         <Input
                           type="number"
-                          className="!w-20 !px-2 !py-1 font-mono text-sm"
+                          className="!w-20 !px-2 !py-1 font-numeric text-sm"
                           value={seedDraft[r.id] ?? String(r.seedScore)}
                           onChange={(e) => setSeedDraft((d) => ({ ...d, [r.id]: e.target.value }))}
                           onBlur={() => {
-                            const v = Number(seedDraft[r.id]);
-                            if (!Number.isNaN(v) && v !== r.seedScore) {
+                            // 留空或输入非数字时不能提交：Number('') 是 0，会把水平分误存成 0
+                            const raw = seedDraft[r.id];
+                            const v = raw === undefined ? r.seedScore : Number(raw);
+                            const valid = raw !== undefined && raw.trim() !== '' && Number.isInteger(v);
+                            if (raw !== undefined && !valid) {
+                              setMsg('水平分需为 0-3000 的整数');
+                              setSeedDraft((d) => {
+                                const next = { ...d };
+                                delete next[r.id];
+                                return next;
+                              });
+                              return;
+                            }
+                            if (valid && v !== r.seedScore) {
                               void regAction('setSeed', r.id, { seedScore: v });
                             }
                           }}
@@ -313,6 +339,19 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
                           {r.status === 'PENDING' && (
                             <Button size="sm" onClick={() => regAction('approve', r.id)} disabled={busy}>
                               通过
+                            </Button>
+                          )}
+                          {r.teamId && t.type !== 'SINGLES' && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="解除配对，双方回到未配对状态"
+                              onClick={() => {
+                                if (confirm(`确定解除 ${r.name} 的配对吗？`)) void regAction('unpair', r.id);
+                              }}
+                              disabled={busy}
+                            >
+                              拆对
                             </Button>
                           )}
                           <Button
@@ -334,7 +373,7 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
               </table>
             </div>
           )}
-          <p className="mt-3 font-mono text-xs text-slate-500">
+          <p className="mt-3 font-numeric text-xs text-muted">
             水平分用于蛇形分组排种子（分高者种子靠前），修改后失焦自动保存
           </p>
         </Card>
@@ -346,7 +385,7 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
           en="Notice"
           zh="赛事公告"
           right={
-            <span className="font-mono text-xs text-slate-500">{bundle.announcements.length} 条</span>
+            <span className="font-numeric text-xs text-muted">{bundle.announcements.length} 条</span>
           }
         />
         <Card>
@@ -369,7 +408,7 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
               />
             </Field>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-sm text-slate-300">
+              <label className="flex items-center gap-2 text-sm text-subtle">
                 <input
                   type="checkbox"
                   checked={annPinned}
@@ -389,15 +428,15 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
               <Empty>还没有发布公告</Empty>
             ) : (
               bundle.announcements.map((a) => (
-                <div key={a.id} className="border border-edge bg-white/[0.02] px-4 py-3">
+                <div key={a.id} className="border border-edge bg-surface-muted px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    {a.pinned && <Badge color="amber">📌 置顶</Badge>}
-                    <span className="font-bold text-white">{a.title}</span>
-                    <span className="ml-auto font-mono text-xs text-slate-500">
+                    {a.pinned && <Badge color="amber">置顶</Badge>}
+                    <span className="font-bold text-content">{a.title}</span>
+                    <span className="ml-auto font-numeric text-xs text-muted">
                       {a.authorName} · {formatDateTime(a.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-slate-400">{a.body}</p>
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm leading-6 text-subtle">{a.body}</p>
                   <div className="mt-2 flex justify-end">
                     <Button
                       size="sm"
@@ -419,7 +458,8 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
       </section>
 
       {/* 团体赛排兵 */}
-      {t.format === 'TEAM' && ['GROUPING', 'SCHEDULED'].includes(t.status) && <TeamSection bundle={bundle} />}
+      {/* 开赛后仍可紧急调阵（选手受伤等）：已有比分的需强制重排 */}
+      {t.format === 'TEAM' && ['GROUPING', 'SCHEDULED', 'IN_PROGRESS'].includes(t.status) && <TeamSection bundle={bundle} />}
 
       {/* 双打配对 */}
       {t.type !== 'SINGLES' && t.format !== 'TEAM' && (
@@ -439,7 +479,7 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
                     </option>
                   ))}
                 </Select>
-                <span className="font-black text-volt">+</span>
+                <span className="font-semibold text-volt">+</span>
                 <Select className="!w-48" value={pairB} onChange={(e) => setPairB(e.target.value)}>
                   <option value="">选手 B…</option>
                   {unpaired
@@ -456,7 +496,7 @@ export default function ManageClient({ initial }: { initial: TournamentBundle })
                 </Button>
               </div>
             )}
-            <p className="mt-3 font-mono text-xs text-slate-500">
+            <p className="mt-3 font-numeric text-xs text-muted">
               两人各自报名时互填对方学号可自动配对；未配对选手不会进入赛程
             </p>
           </Card>

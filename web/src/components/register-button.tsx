@@ -20,9 +20,20 @@ export default function RegisterButton({
   const router = useRouter();
   const [partner, setPartner] = useState('');
   const [busy, setBusy] = useState(false);
+  // 报名成功后、页面刷新完成前按钮会恢复可点：再点一次只会得到「你已报名」，把成功提示盖掉
+  const [done, setDone] = useState(false);
   const [msg, setMsg] = useState('');
+  const [tone, setTone] = useState<'ok' | 'error'>('ok');
+
+  const show = (text: string, next: 'ok' | 'error') => {
+    setMsg(text);
+    setTone(next);
+  };
+  const fail = (err: unknown, fallback: string) =>
+    show(err instanceof Error ? err.message : fallback, 'error');
 
   async function register() {
+    if (busy || done) return;
     setBusy(true);
     setMsg('');
     try {
@@ -30,10 +41,11 @@ export default function RegisterButton({
         method: 'POST',
         body: JSON.stringify({ partnerStudentId: partner || undefined }),
       });
-      setMsg('报名成功，等待组织者审核');
+      setDone(true);
+      show('报名成功，等待组织者审核', 'ok');
       router.refresh();
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : '报名失败');
+      fail(err, '报名失败');
     } finally {
       setBusy(false);
     }
@@ -45,13 +57,23 @@ export default function RegisterButton({
     setMsg('');
     try {
       await api(`/api/tournaments/${tournamentId}/register`, { method: 'DELETE' });
+      setDone(false);
       router.refresh();
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : '撤销失败');
+      fail(err, '撤销失败');
     } finally {
       setBusy(false);
     }
   }
+
+  const message = msg && (
+    <span
+      role={tone === 'error' ? 'alert' : undefined}
+      className={`text-sm ${tone === 'error' ? 'font-semibold text-heat' : 'text-gray-500'}`}
+    >
+      {msg}
+    </span>
+  );
 
   if (closed) return null;
 
@@ -61,7 +83,7 @@ export default function RegisterButton({
         <Button variant="outline" onClick={withdraw} disabled={busy}>
           撤销报名
         </Button>
-        {msg && <span className="text-sm text-gray-500">{msg}</span>}
+        {message}
       </div>
     );
   }
@@ -79,7 +101,7 @@ export default function RegisterButton({
       <Button onClick={register} disabled={busy}>
         {busy ? '提交中…' : '立即报名'}
       </Button>
-      {msg && <span className="text-sm text-gray-500">{msg}</span>}
+      {message}
     </div>
   );
 }

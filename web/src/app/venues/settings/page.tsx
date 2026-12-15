@@ -11,8 +11,8 @@ export default async function VenueSettingsPage() {
   const user = await getCurrentUser();
   if (user?.role !== 'ADMIN') {
     return (
-      <p className="py-24 text-center font-mono text-sm uppercase tracking-[0.3em] text-slate-500">
-        ⛔ 仅管理员可访问
+      <p className="py-24 text-center font-numeric text-sm text-muted">
+         仅管理员可访问
       </p>
     );
   }
@@ -22,12 +22,15 @@ export default async function VenueSettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <p className="text-[10px] font-black uppercase tracking-[0.3em] text-volt">Venue Settings</p>
-        <h1 className="mt-1 text-2xl font-black text-white">场馆设置</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-400">
+        <h1 className="mt-1 text-2xl font-semibold text-content">场馆设置</h1>
+        <p className="mt-2 text-sm leading-6 text-subtle">
           每个场馆独立设置开放时段与预约限额：考试周缩短开放时间、锦标赛期间放宽单笔时长，随时调整。
         </p>
       </div>
+
+      <Link href="/admin/users" className="inline-block font-numeric text-xs font-bold text-volt hover:underline">
+        用户与密码重置 →
+      </Link>
 
       {venues.length === 0 ? (
         <Empty>尚未配置场馆</Empty>
@@ -39,7 +42,7 @@ export default async function VenueSettingsPage() {
               <div className="flex items-center justify-end gap-2">
                 <Link
                   href={`/venues/${v.id}/stats`}
-                  className="clip-corner-sm border border-edge bg-white/[0.03] px-3 py-1.5 text-xs font-bold text-slate-200 transition-colors hover:border-volt/70 hover:text-volt"
+                  className="button-link border border-edge bg-surface-muted px-3 py-1.5 text-xs font-bold text-content transition-colors hover:border-volt/70 hover:text-volt"
                 >
                   📊 场馆利用率看板
                 </Link>
@@ -61,7 +64,7 @@ export default async function VenueSettingsPage() {
         </div>
       )}
 
-      <Link href="/venues" className="inline-block font-mono text-xs text-slate-500 hover:text-volt">
+      <Link href="/venues" className="inline-block font-numeric text-xs text-muted hover:text-volt">
         ← 返回场地预约
       </Link>
     </div>

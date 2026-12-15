@@ -1,12 +1,13 @@
 import type { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
-import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES } from '@/lib/api';
+import { ok, fail, rejectLargeBody, MAX_JSON_BODY_BYTES, withBodyLimit, readJson } from '@/lib/api';
 import { getCurrentUser, setSessionCookie } from '@/lib/auth';
 import { rateLimit } from '@/lib/ratelimit';
 import { compareSync, hashSync } from 'bcryptjs';
+import { passwordPolicyError } from '@/lib/password';
 
 /** 修改当前登录用户的密码（需校验原密码） */
-export async function POST(req: NextRequest) {
+async function __POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return fail('请先登录', 401);
 
@@ -18,13 +19,13 @@ export async function POST(req: NextRequest) {
     return fail('密码修改尝试过于频繁，请稍后再试', 429);
   }
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const body = await readJson(req) as Record<string, unknown>;
   const oldPassword = String(body.oldPassword ?? '');
   const newPassword = String(body.newPassword ?? '');
 
-  if (newPassword.length < 8 || newPassword.length > 72) {
-    return fail('新密码长度需为 8-72 位');
-  }
+  // 按字节而不是字符数限制：bcrypt 只取前 72 字节，中文密码按字符数放行会被悄悄截断
+  const passwordError = passwordPolicyError(newPassword);
+  if (passwordError) return fail(passwordError);
   if (newPassword === oldPassword) return fail('新密码不能与原密码相同');
   if (!compareSync(oldPassword, user.passwordHash)) return fail('原密码不正确', 400);
 
@@ -43,3 +44,6 @@ export async function POST(req: NextRequest) {
 
   return ok({ updated: true });
 }
+
+// 请求体流式上限：超过上限（含没有 Content-Length 的 chunked 请求）统一返回 413
+export const POST = withBodyLimit(__POST);
